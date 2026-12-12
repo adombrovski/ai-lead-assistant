@@ -3,6 +3,7 @@ import { env } from "@/lib/env.server";
 import { searchKnowledge } from "@/lib/rag/search";
 import { validateSaveLead } from "@/lib/leads/validate";
 import { saveLead, updateTranscript } from "@/lib/leads/save";
+import { showDetailsResult } from "@/lib/vapi/details";
 import { extractCallId, extractSessionId, extractTranscript, parseToolCalls, type VapiToolCall } from "@/lib/vapi/parse";
 
 export const maxDuration = 30;
@@ -20,6 +21,8 @@ async function runTool(call: VapiToolCall, message: unknown): Promise<string> {
     const hits = await searchKnowledge(query, 4);
     return hits.length ? hits.map((h) => h.content).join("\n\n") : "No information found. Say you don't have that information and offer the clinic phone number.";
   }
+
+  if (call.name === "show_details") return showDetailsResult(call.args);
 
   if (call.name === "save_lead") {
     const sessionId = extractSessionId(message);

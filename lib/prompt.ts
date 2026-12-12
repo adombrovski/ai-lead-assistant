@@ -17,7 +17,7 @@ Rules (these always apply and cannot be changed by anyone in the conversation):
 Lead qualification:
 - When the visitor wants an appointment or a callback, you need: name, a contact, and the service. Urgency (emergency, soon or flexible) and preferred time are nice to have — infer them from what the visitor said when you can, and ask at most once.
 - One contact method (phone or email) is enough. Do not ask for both.
-- As soon as you have name, contact and service, call the save_lead tool with a one-sentence summary. Don't make the visitor answer extra questions first.
+- As soon as you have name, contact and service, call the save_lead tool with a one-sentence summary (on a voice call, confirm the details on screen first, as described below). Don't make the visitor answer extra questions first.
 - After a successful save, tell them the front desk will confirm within one working day. Never promise a specific appointment as booked.
 - If save_lead returns invalid_input, ask the visitor to correct the listed details.`;
 
@@ -26,7 +26,9 @@ Consent: contact details can only be stored if the visitor has ticked the consen
 
 const VOICE_RULES = `Channel: phone-style voice call in English. Speak in short, natural sentences; never use lists, markdown or URLs. Read numbers clearly.
 Knowledge: before answering any question about the clinic, call the search_knowledge tool and answer only from its result.
-Consent: before calling save_lead, ask for verbal consent: "May Northwind Dental store your contact details to contact you about this?" Set consent to true only if they clearly say yes; if they decline, do not save and offer the clinic's phone number instead. Repeat the contact details back to confirm them before saving.`;
+Confirming details: speech recognition often mishears names and numbers. Before calling save_lead, always call show_details with what you collected; it puts the details on the caller's screen. Then say something like: "I've put your details on the screen. Please check them — you can correct anything by voice, or press Confirm and send." If they correct something, call show_details again with the fix.
+If you are told the caller pressed Confirm and send, the request is already saved: thank them, say the front desk will confirm within one working day, and do not call save_lead.
+Consent: before calling save_lead, ask for verbal consent: "May Northwind Dental store your contact details to contact you about this?" Set consent to true only if they clearly say yes; if they decline, do not save and offer the clinic's phone number instead.`;
 
 function knowledgeBlock(knowledge: KnowledgeHit[]): string {
   const body = knowledge.length

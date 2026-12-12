@@ -36,7 +36,7 @@ async function main() {
     voice: { provider: "vapi", voiceId: "Elliot" },
     server: { url: `${baseUrl}/api/vapi`, headers: { "x-vapi-secret": secret } },
     serverMessages: ["tool-calls", "end-of-call-report"],
-    clientMessages: ["transcript", "speech-update", "status-update"],
+    clientMessages: ["transcript", "speech-update", "status-update", "tool-calls"],
   };
 
   const res = await fetch(existingId ? `${API}/assistant/${existingId}` : `${API}/assistant`, {

@@ -15,9 +15,29 @@ export const VAPI_TOOLS = [
   {
     type: "function",
     function: {
+      name: "show_details",
+      description:
+        "Show the collected request on the caller's screen so they can check it. Call this before save_lead, and again after any correction. Stores nothing.",
+      parameters: {
+        type: "object",
+        properties: {
+          name: { type: "string" },
+          contact: { type: "string", description: "Phone number or email as you understood it" },
+          service: { type: "string" },
+          urgency: { type: "string", enum: ["emergency", "soon", "flexible"] },
+          preferred_time: { type: "string" },
+          summary: { type: "string", description: "One sentence summarising the request" },
+        },
+        required: ["name", "contact", "service"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "save_lead",
       description:
-        "Save the caller's appointment or callback request. Call only after the caller gave name, contact and service and said yes to storing their details.",
+        "Save the caller's appointment or callback request. Call only after show_details, once the caller confirmed the details by voice and said yes to storing them.",
       parameters: {
         type: "object",
         properties: {

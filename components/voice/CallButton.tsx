@@ -3,6 +3,8 @@
 import type Vapi from "@vapi-ai/web";
 import { useEffect, useRef, useState } from "react";
 import { getSessionId } from "@/lib/session";
+import { cardEventFromMessage } from "@/lib/vapi/details";
+import { ConfirmCard, type CardState } from "@/components/voice/ConfirmCard";
 
 type CallState = "idle" | "connecting" | "listening" | "speaking" | "ended" | "error";
 type Caption = { role: "user" | "assistant"; text: string };
@@ -30,7 +32,9 @@ export function CallButton({ compact = false }: { compact?: boolean }) {
   const [state, setState] = useState<CallState>("idle");
   const [notice, setNotice] = useState<string | null>(null);
   const [captions, setCaptions] = useState<Caption[]>([]);
+  const [card, setCard] = useState<CardState | null>(null);
   const vapiRef = useRef<Vapi | null>(null);
+  const callIdRef = useRef<string | undefined>(undefined);
   const active = state === "connecting" || state === "listening" || state === "speaking";
 
   useEffect(() => () => void vapiRef.current?.stop(), []);
@@ -63,6 +67,8 @@ export function CallButton({ compact = false }: { compact?: boolean }) {
   async function start() {
     setNotice(null);
     setCaptions([]);
+    setCard(null);
+    callIdRef.current = undefined;
     setState("connecting");
     const micProblem = await ensureMicrophone();
     if (micProblem) {
@@ -113,6 +119,13 @@ export function CallButton({ compact = false }: { compact?: boolean }) {
         );
       });
       vapi.on("message", (msg) => {
+        if (msg?.type === "tool-calls") {
+          const ev = cardEventFromMessage(msg);
+          if (ev?.kind === "show") {
+            setCard((c) => ({ details: ev.details, consent: c?.consent ?? false, status: "editing" }));
+          }
+          if (ev?.kind === "saved") setCard((c) => (c ? { ...c, status: "sent" } : c));
+        }
         if (msg?.type === "transcript" && msg.transcriptType === "final" && typeof msg.transcript === "string") {
           const role = msg.role === "user" ? "user" : "assistant";
           const text = msg.transcript.trim();
@@ -123,11 +136,52 @@ export function CallButton({ compact = false }: { compact?: boolean }) {
           });
         }
       });
-      await vapi.start(ASSISTANT_ID!, { metadata: { session_id: sessionId } });
+      const call = await vapi.start(ASSISTANT_ID!, { metadata: { session_id: sessionId } });
+      callIdRef.current = call?.id;
     } catch (err) {
       console.error(err);
       setState("error");
       setNotice("The call could not start. Allow microphone access and try again.");
+    }
+  }
+
+  /** "Confirm and send" on the card: save the checked details, then tell the assistant. */
+  async function confirmCard() {
+    if (!card) return;
+    setCard({ ...card, status: "sending", error: undefined });
+    try {
+      const res = await fetch("/api/voice/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId: getSessionId(), consent: card.consent, details: card.details, callId: callIdRef.current }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.saved) {
+        const error =
+          data.error === "invalid_input"
+            ? "Please check the phone number or email."
+            : data.error === "consent_required"
+              ? "Please tick the consent box."
+              : typeof data.error === "string" && res.status === 429
+                ? data.error
+                : "Could not send. Please try again.";
+        setCard({ ...card, status: "editing", error });
+        return;
+      }
+      setCard({ ...card, status: "sent" });
+      if (vapiRef.current && (state === "listening" || state === "speaking")) {
+        vapiRef.current.send({
+          type: "add-message",
+          message: {
+            role: "system",
+            content:
+              "The caller pressed Confirm and send on the screen; the request is saved. Thank them, say the front desk will confirm within one working day, and do not call save_lead.",
+          },
+          triggerResponseEnabled: true,
+        });
+      }
+    } catch {
+      setCard({ ...card, status: "editing", error: "Could not send. Please try again." });
     }
   }
 
@@ -181,6 +235,7 @@ export function CallButton({ compact = false }: { compact?: boolean }) {
           </ul>
         </div>
       )}
+      {!compact && card && <ConfirmCard card={card} onChange={setCard} onSubmit={confirmCard} />}
     </div>
   );
 }

@@ -8,7 +8,7 @@ import { getSessionId, OPEN_CHAT_EVENT } from "@/lib/session";
 import { CallButton } from "@/components/voice/CallButton";
 
 const MAX_CHARS = 1000;
-const CONSENT_COPY = "I agree that Northwind Dental may store my contact details to contact me";
+import { CONSENT_COPY } from "@/lib/consent";
 const SUGGESTIONS = ["What are your opening hours?", "How much is whitening?", "I have a toothache"];
 
 type ToolOutput = { saved?: boolean; error?: string };
