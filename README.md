@@ -96,6 +96,8 @@ The same widget ships as a script for other sites: one snippet, mounted in a sha
 - **Server:** CORS is open only for the widget's files and the four endpoints it calls (`lib/embed/cors.ts`); the Vapi webhook and the dashboard API stay same-origin. Voice calls work only on origins allowed by the Vapi public key; chat works anywhere.
 - **Build:** `npm run build:widget` (part of `npm run build`) → `public/widget/`.
 
+Full integration guide (commands, events, CSP, troubleshooting): [docs/embed.md](docs/embed.md).
+
 ## Stack
 
 | Layer | Choice |
