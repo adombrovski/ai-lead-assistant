@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { getSessionId, OPEN_CHAT_EVENT } from "@/lib/session";
 import { PhoneIcon } from "@/components/voice/CallButton";
 import { ConfirmCard } from "@/components/voice/ConfirmCard";
+import { CallPill } from "@/components/voice/CallPill";
 import {
   CALL_STATE_LABEL,
   START_CALL_EVENT,
@@ -95,11 +96,7 @@ export function ChatWidget() {
   function send(text: string) {
     const value = text.trim();
     if (!value || value.length > MAX_CHARS) return;
-    if (voice.active) {
-      if (voice.sendText(value)) setInput("");
-      return;
-    }
-    if (busy) return;
+    if (busy || voice.active) return;
     // Consent and session are sent with each request, so ticking the box applies to the very next message.
     sendMessage(
       { text: value },
@@ -171,15 +168,7 @@ export function ChatWidget() {
               </h2>
             </div>
             {VOICE_CONFIGURED &&
-              (voice.active ? (
-                <button
-                  type="button"
-                  onClick={voice.stop}
-                  className="shrink-0 rounded-full border border-hot px-3 py-1.5 text-sm font-medium text-hot"
-                >
-                  End call
-                </button>
-              ) : (
+              (voice.active ? null : (
                 <button
                   type="button"
                   onClick={() => startCallRef.current()}
@@ -349,132 +338,116 @@ export function ChatWidget() {
             )}
           </div>
 
-          <div className="space-y-2 border-t border-mist px-5 py-3">
-            {voice.active && (
-              <div className="flex items-center gap-3">
-                <span
-                  aria-hidden
-                  className="size-2.5 animate-pulse rounded-full bg-hot"
-                />
-                <p className="text-sm">
-                  <span className="font-semibold">On a call</span>
-                  <span className="text-ink-soft">
-                    {" "}
-                    · {CALL_STATE_LABEL[voice.state]}
-                  </span>
-                </p>
-                <button
-                  type="button"
-                  onClick={voice.stop}
-                  className="ml-auto rounded-full bg-hot px-4 py-1.5 text-sm font-semibold text-paper"
-                >
-                  End call
-                </button>
-              </div>
-            )}
-            {!voice.active && (
-              <label
-                className={`flex items-start gap-2 text-sm ${askedForConsent && !consent ? "rounded-lg bg-amber/20 p-2" : ""}`}
-              >
-                <input
-                  type="checkbox"
-                  checked={consent}
-                  onChange={(e) => setConsent(e.target.checked)}
-                  className="mt-1 size-4 accent-fjord"
-                />
-                <span>
-                  {CONSENT_COPY} (
-                  <Link href="/privacy" className="underline" target="_blank">
-                    privacy note
-                  </Link>
-                  ).
-                </span>
-              </label>
-            )}
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                send(input);
-              }}
-              className="flex items-end gap-2"
-            >
-              <label htmlFor="nw-chat-input" className="sr-only">
-                Your message
-              </label>
-              <textarea
-                id="nw-chat-input"
-                ref={inputRef}
-                value={input}
-                maxLength={MAX_CHARS}
-                rows={1}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    send(input);
-                  }
-                }}
-                placeholder={
-                  voice.active
-                    ? "Type a message…"
-                    : "Type your question…"
-                }
-                className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-mist bg-porcelain px-4 py-2.5 outline-none focus:border-fjord"
+          {voice.active ? (
+            <div className="flex justify-center border-t border-mist px-5 py-4">
+              <CallPill
+                state={voice.state}
+                startedAt={voice.startedAt}
+                onHangUp={voice.stop}
               />
-              <button
-                type="submit"
-                disabled={(busy && !voice.active) || !input.trim()}
-                className="h-11 rounded-2xl bg-amber px-4 font-semibold text-ink transition hover:bg-amber-deep hover:text-paper disabled:opacity-40"
-              >
-                Send
-              </button>
-            </form>
+            </div>
+          ) : (
+            <div className="space-y-2 border-t border-mist px-5 py-3">
+              {
+                <label
+                  className={`flex items-start gap-2 text-sm ${askedForConsent && !consent ? "rounded-lg bg-amber/20 p-2" : ""}`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={consent}
+                    onChange={(e) => setConsent(e.target.checked)}
+                    className="mt-1 size-4 accent-fjord"
+                  />
+                  <span>
+                    {CONSENT_COPY} (
+                    <Link href="/privacy" className="underline" target="_blank">
+                      privacy note
+                    </Link>
+                    ).
+                  </span>
+                </label>
+              }
 
-            {!voice.active && (
-              <div className="flex items-center justify-between text-xs text-ink-soft">
-                <span>
-                  {input.length}/{MAX_CHARS}
-                </span>
-                {deleteState === "idle" && (
-                  <button
-                    type="button"
-                    onClick={() => setDeleteState("confirm")}
-                    className="underline"
-                  >
-                    Delete my data
-                  </button>
-                )}
-                {deleteState === "confirm" && (
-                  <span className="flex gap-3">
-                    <span>Delete your saved requests?</span>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  send(input);
+                }}
+                className="flex items-end gap-2"
+              >
+                <label htmlFor="nw-chat-input" className="sr-only">
+                  Your message
+                </label>
+                <textarea
+                  id="nw-chat-input"
+                  ref={inputRef}
+                  value={input}
+                  maxLength={MAX_CHARS}
+                  rows={1}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      send(input);
+                    }
+                  }}
+                  placeholder="Type your question…"
+                  className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-mist bg-porcelain px-4 py-2.5 outline-none focus:border-fjord"
+                />
+                <button
+                  type="submit"
+                  disabled={busy || !input.trim()}
+                  className="h-11 rounded-2xl bg-amber px-4 font-semibold text-ink transition hover:bg-amber-deep hover:text-paper disabled:opacity-40"
+                >
+                  Send
+                </button>
+              </form>
+
+              {
+                <div className="flex items-center justify-between text-xs text-ink-soft">
+                  <span>
+                    {input.length}/{MAX_CHARS}
+                  </span>
+                  {deleteState === "idle" && (
                     <button
                       type="button"
-                      onClick={deleteData}
-                      className="font-semibold text-hot underline"
-                    >
-                      Delete
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteState("idle")}
+                      onClick={() => setDeleteState("confirm")}
                       className="underline"
                     >
-                      Cancel
+                      Delete my data
                     </button>
-                  </span>
-                )}
-                {deleteState === "done" && (
-                  <span role="status">Your data was deleted.</span>
-                )}
-                {deleteState === "error" && (
-                  <span role="alert" className="text-hot">
-                    Deleting failed. Try again in a minute.
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
+                  )}
+                  {deleteState === "confirm" && (
+                    <span className="flex gap-3">
+                      <span>Delete your saved requests?</span>
+                      <button
+                        type="button"
+                        onClick={deleteData}
+                        className="font-semibold text-hot underline"
+                      >
+                        Delete
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteState("idle")}
+                        className="underline"
+                      >
+                        Cancel
+                      </button>
+                    </span>
+                  )}
+                  {deleteState === "done" && (
+                    <span role="status">Your data was deleted.</span>
+                  )}
+                  {deleteState === "error" && (
+                    <span role="alert" className="text-hot">
+                      Deleting failed. Try again in a minute.
+                    </span>
+                  )}
+                </div>
+              }
+            </div>
+          )}
         </section>
       )}
     </>

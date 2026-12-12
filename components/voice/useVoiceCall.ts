@@ -63,6 +63,7 @@ export function useVoiceCall() {
   const [notice, setNotice] = useState<string | null>(null);
   const [calls, setCalls] = useState<VoiceCall[]>([]);
   const [card, setCard] = useState<CardState | null>(null);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
   const stateRef = useRef<CallState>("idle");
   const vapiRef = useRef<Vapi | null>(null);
   const callIdRef = useRef<string | undefined>(undefined);
@@ -87,6 +88,7 @@ export function useVoiceCall() {
 
     setNotice(null);
     setCard(null);
+    setStartedAt(null);
     callIdRef.current = undefined;
     const id = nextId.current++;
     currentCallRef.current = id;
@@ -137,7 +139,10 @@ export function useVoiceCall() {
       }
       const vapi = await createVapi();
       vapiRef.current = vapi;
-      vapi.on("call-start", () => setState("listening"));
+      vapi.on("call-start", () => {
+        setStartedAt(Date.now());
+        setState("listening");
+      });
       vapi.on("speech-start", () => setState("speaking"));
       vapi.on("speech-end", () => setState("listening"));
       vapi.on("call-end", () => {
@@ -198,7 +203,9 @@ export function useVoiceCall() {
       console.error(err);
       setState("error");
       dropIfEmpty();
-      setNotice("The call could not start. Check your connection and try again.");
+      setNotice(
+        "The call could not start. Check your connection and try again.",
+      );
     }
   }
 
@@ -257,36 +264,8 @@ export function useVoiceCall() {
     }
   }
 
-  /** Typed text during a call goes into the call: the assistant reads it and answers by voice. */
-  function sendText(text: string) {
-    const s = stateRef.current;
-    const id = currentCallRef.current;
-    if (
-      !vapiRef.current ||
-      id === null ||
-      !(s === "listening" || s === "speaking")
-    )
-      return false;
-    vapiRef.current.send({
-      type: "add-message",
-      message: { role: "user", content: text },
-      triggerResponseEnabled: true,
-    });
-    setCalls((list) =>
-      list.map((c) =>
-        c.id === id
-          ? {
-              ...c,
-              captions: appendCaption(c.captions, { role: "user", text }),
-            }
-          : c,
-      ),
-    );
-    return true;
-  }
-
   return {
-    sendText,
+    startedAt,
     state,
     active,
     notice,
