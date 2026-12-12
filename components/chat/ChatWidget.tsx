@@ -188,7 +188,7 @@ export function ChatWidget() {
           aria-label="Chat with the Northwind Dental assistant"
           className="fixed right-5 bottom-22 z-40 flex h-[min(640px,calc(100dvh-7rem))] w-[min(400px,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-3xl border border-mist bg-paper shadow-[0_32px_64px_-24px_rgba(23,42,58,0.45)]"
         >
-          <header className="flex items-center justify-between gap-3 border-b border-mist px-5 py-4">
+          <header className="flex h-[67px] shrink-0 items-center justify-between gap-3 border-b border-mist px-5">
             <div>
               <h2 className="font-display text-lg font-semibold">
                 Northwind Dental assistant
