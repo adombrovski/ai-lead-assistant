@@ -81,6 +81,7 @@ export function useVoiceCall({
   const stateRef = useRef<CallState>("idle");
   const vapiRef = useRef<Vapi | null>(null);
   const callIdRef = useRef<string | undefined>(undefined);
+  const ticketRef = useRef<string | undefined>(undefined);
   const nextId = useRef(1);
   const currentCallRef = useRef<number | null>(null);
 
@@ -213,8 +214,10 @@ export function useVoiceCall({
           });
         }
       });
+      // The ticket proves this call passed the daily cap; the server serves only ticketed calls.
+      ticketRef.current = gate.ticket;
       const call = await vapi.start(ASSISTANT_ID!, {
-        metadata: { session_id: sessionId },
+        metadata: { session_id: sessionId, ticket: gate.ticket },
       });
       callIdRef.current = call?.id;
     } catch (err) {
@@ -246,6 +249,7 @@ export function useVoiceCall({
           consent: card.consent,
           details: card.details,
           callId: callIdRef.current,
+          ticket: ticketRef.current,
         }),
       });
       const data = await res.json().catch(() => ({}));

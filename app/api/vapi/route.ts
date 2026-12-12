@@ -1,10 +1,12 @@
 import { timingSafeEqual } from "node:crypto";
 import { env } from "@/lib/env.server";
 import { searchKnowledge } from "@/lib/rag/search";
+import { knowledgeToolResult } from "@/lib/prompt";
+import { verifyTicket } from "@/lib/voice/ticket";
 import { validateSaveLead } from "@/lib/leads/validate";
 import { saveLead, updateTranscript } from "@/lib/leads/save";
 import { showDetailsResult } from "@/lib/vapi/showDetails";
-import { extractCallId, extractSessionId, extractTranscript, parseToolCalls, type VapiToolCall } from "@/lib/vapi/parse";
+import { extractCallId, extractSessionId, extractTicket, extractTranscript, parseToolCalls, type VapiToolCall } from "@/lib/vapi/parse";
 
 export const maxDuration = 30;
 
@@ -14,12 +16,20 @@ function validSecret(req: Request): boolean {
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
+/** True for calls started through /api/voice/start, which enforces the daily call cap. */
+function startedThroughGate(message: unknown): boolean {
+  return verifyTicket(extractTicket(message), extractSessionId(message), env.vapiWebhookSecret);
+}
+
+const NOT_FROM_SITE =
+  "This call was not started from the clinic website, so no clinic information or requests are available on it. Tell the caller to start the call from the website, and end the call.";
+
 async function runTool(call: VapiToolCall, message: unknown): Promise<string> {
   if (call.name === "search_knowledge") {
     const query = typeof call.args.query === "string" ? call.args.query.slice(0, 500) : "";
     if (!query) return "No question given.";
     const hits = await searchKnowledge(query, 4);
-    return hits.length ? hits.map((h) => h.content).join("\n\n") : "No information found. Say you don't have that information and offer the clinic phone number.";
+    return knowledgeToolResult(hits);
   }
 
   if (call.name === "show_details") return showDetailsResult(call.args);
@@ -45,6 +55,9 @@ export async function POST(req: Request) {
 
   if (type === "tool-calls") {
     const calls = parseToolCalls(message);
+    if (!startedThroughGate(message)) {
+      return Response.json({ results: calls.map((call) => ({ toolCallId: call.id, result: NOT_FROM_SITE })) });
+    }
     const results = await Promise.all(
       calls.map(async (call) => {
         try {
@@ -60,7 +73,7 @@ export async function POST(req: Request) {
 
   if (type === "end-of-call-report") {
     const sessionId = extractSessionId(message);
-    if (sessionId) {
+    if (sessionId && startedThroughGate(message)) {
       await updateTranscript(sessionId, "voice", extractTranscript(message)).catch((err) => console.error(err));
     }
   }

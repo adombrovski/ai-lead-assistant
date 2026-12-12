@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { getSessionId } from "@/lib/session";
+import { SESSION_HEADER } from "@/lib/sessionHeader";
 import type { LeadView, ScoreLabel } from "@/lib/leads/types";
 
 const LABEL_STYLE: Record<ScoreLabel, string> = {
@@ -29,7 +30,7 @@ export function LeadsTable() {
 
   const load = useCallback(async (changedId?: string) => {
     try {
-      const res = await fetch(`/api/leads?session_id=${getSessionId()}`, { cache: "no-store" });
+      const res = await fetch("/api/leads", { cache: "no-store", headers: { [SESSION_HEADER]: getSessionId() } });
       if (!res.ok) throw new Error(String(res.status));
       const data = await res.json();
       setLeads(data.leads);

@@ -41,6 +41,16 @@ export function extractSessionId(message: unknown): string | null {
   return (candidates.find(isUuid) as string | undefined) ?? null;
 }
 
+/** The call ticket from /api/voice/start, passed by the browser in the call's metadata. */
+export function extractTicket(message: unknown): string | null {
+  const candidates = [
+    get(message, "call", "assistantOverrides", "metadata", "ticket"),
+    get(message, "call", "metadata", "ticket"),
+  ];
+  const found = candidates.find((c) => typeof c === "string" && c.length <= 200);
+  return typeof found === "string" ? found : null;
+}
+
 export function extractCallId(message: unknown): string | undefined {
   const id = get(message, "call", "id");
   return typeof id === "string" ? id : undefined;

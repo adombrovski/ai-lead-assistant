@@ -1,4 +1,7 @@
 import { clientIp, rateLimit } from "@/lib/limits/rate-limit";
+import { SESSION_HEADER } from "@/lib/sessionHeader";
+
+export { SESSION_HEADER };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -17,4 +20,10 @@ export function limitByIp(req: Request, route: string): Response | null {
   return jsonError(429, "Too many requests, please slow down.", {
     "Retry-After": String(Math.ceil(retryAfterMs / 1000)),
   });
+}
+
+/** The visitor id from the session header; null if missing or not a UUID. Query strings are never read. */
+export function sessionFromHeader(req: Request): string | null {
+  const value = req.headers.get(SESSION_HEADER);
+  return isUuid(value) ? value : null;
 }
