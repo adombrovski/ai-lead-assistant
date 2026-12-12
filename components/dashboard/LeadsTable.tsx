@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { getSessionId } from "@/lib/session";
 import { SESSION_HEADER } from "@/lib/sessionHeader";
+import { lastActivity } from "@/lib/leads/order";
 import type { LeadView, ScoreLabel } from "@/lib/leads/types";
 
 const LABEL_STYLE: Record<ScoreLabel, string> = {
@@ -92,7 +93,7 @@ export function LeadsTable() {
           <table className="w-full min-w-[960px] text-left text-sm">
             <thead className="border-b border-mist text-ink-soft">
               <tr>
-                <th scope="col" className="px-4 py-3 font-medium">Received</th>
+                <th scope="col" className="px-4 py-3 font-medium">Updated</th>
                 <th scope="col" className="px-4 py-3 font-medium">Source</th>
                 <th scope="col" className="px-4 py-3 font-medium">Person</th>
                 <th scope="col" className="px-4 py-3 font-medium">Request</th>
@@ -107,7 +108,7 @@ export function LeadsTable() {
                 return (
                   <Fragment key={l.id}>
                     <tr className={`border-b border-mist align-top transition-colors ${flash === l.id ? "bg-amber/25" : ""}`}>
-                      <td className="px-4 py-3 whitespace-nowrap text-ink-soft">{timeAgo(l.created_at)}</td>
+                      <td className="px-4 py-3 whitespace-nowrap text-ink-soft">{timeAgo(lastActivity(l))}</td>
                       <td className="px-4 py-3">{l.source === "voice" ? "Voice call" : "Chat"}</td>
                       <td className="px-4 py-3">
                         <p className="font-semibold">
