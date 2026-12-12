@@ -94,7 +94,12 @@ export function ChatWidget() {
 
   function send(text: string) {
     const value = text.trim();
-    if (!value || busy || value.length > MAX_CHARS) return;
+    if (!value || value.length > MAX_CHARS) return;
+    if (voice.active) {
+      if (voice.sendText(value)) setInput("");
+      return;
+    }
+    if (busy) return;
     // Consent and session are sent with each request, so ticking the box applies to the very next message.
     sendMessage(
       { text: value },
@@ -344,29 +349,30 @@ export function ChatWidget() {
             )}
           </div>
 
-          {voice.active ? (
-            <div className="flex items-center gap-3 border-t border-mist px-5 py-4">
-              <span
-                aria-hidden
-                className="size-2.5 animate-pulse rounded-full bg-hot"
-              />
-              <p className="text-sm">
-                <span className="font-semibold">On a call</span>
-                <span className="text-ink-soft">
-                  {" "}
-                  · {CALL_STATE_LABEL[voice.state]}
-                </span>
-              </p>
-              <button
-                type="button"
-                onClick={voice.stop}
-                className="ml-auto rounded-full bg-hot px-4 py-2 text-sm font-semibold text-paper"
-              >
-                End call
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-2 border-t border-mist px-5 py-3">
+          <div className="space-y-2 border-t border-mist px-5 py-3">
+            {voice.active && (
+              <div className="flex items-center gap-3">
+                <span
+                  aria-hidden
+                  className="size-2.5 animate-pulse rounded-full bg-hot"
+                />
+                <p className="text-sm">
+                  <span className="font-semibold">On a call</span>
+                  <span className="text-ink-soft">
+                    {" "}
+                    · {CALL_STATE_LABEL[voice.state]}
+                  </span>
+                </p>
+                <button
+                  type="button"
+                  onClick={voice.stop}
+                  className="ml-auto rounded-full bg-hot px-4 py-1.5 text-sm font-semibold text-paper"
+                >
+                  End call
+                </button>
+              </div>
+            )}
+            {!voice.active && (
               <label
                 className={`flex items-start gap-2 text-sm ${askedForConsent && !consent ? "rounded-lg bg-amber/20 p-2" : ""}`}
               >
@@ -384,42 +390,48 @@ export function ChatWidget() {
                   ).
                 </span>
               </label>
+            )}
 
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  send(input);
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                send(input);
+              }}
+              className="flex items-end gap-2"
+            >
+              <label htmlFor="nw-chat-input" className="sr-only">
+                Your message
+              </label>
+              <textarea
+                id="nw-chat-input"
+                ref={inputRef}
+                value={input}
+                maxLength={MAX_CHARS}
+                rows={1}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    send(input);
+                  }
                 }}
-                className="flex items-end gap-2"
+                placeholder={
+                  voice.active
+                    ? "Type to the assistant on the call…"
+                    : "Type your question…"
+                }
+                className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-mist bg-porcelain px-4 py-2.5 outline-none focus:border-fjord"
+              />
+              <button
+                type="submit"
+                disabled={(busy && !voice.active) || !input.trim()}
+                className="h-11 rounded-2xl bg-amber px-4 font-semibold text-ink transition hover:bg-amber-deep hover:text-paper disabled:opacity-40"
               >
-                <label htmlFor="nw-chat-input" className="sr-only">
-                  Your message
-                </label>
-                <textarea
-                  id="nw-chat-input"
-                  ref={inputRef}
-                  value={input}
-                  maxLength={MAX_CHARS}
-                  rows={1}
-                  onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      send(input);
-                    }
-                  }}
-                  placeholder="Type your question…"
-                  className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-mist bg-porcelain px-4 py-2.5 outline-none focus:border-fjord"
-                />
-                <button
-                  type="submit"
-                  disabled={busy || !input.trim()}
-                  className="h-11 rounded-2xl bg-amber px-4 font-semibold text-ink transition hover:bg-amber-deep hover:text-paper disabled:opacity-40"
-                >
-                  Send
-                </button>
-              </form>
+                Send
+              </button>
+            </form>
 
+            {!voice.active && (
               <div className="flex items-center justify-between text-xs text-ink-soft">
                 <span>
                   {input.length}/{MAX_CHARS}
@@ -461,8 +473,8 @@ export function ChatWidget() {
                   </span>
                 )}
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </section>
       )}
     </>

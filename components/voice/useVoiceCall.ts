@@ -7,7 +7,8 @@ import { cardEventFromMessage, mergeCardDetails } from "@/lib/vapi/details";
 import { appendCaption, type Caption } from "@/lib/voice/timeline";
 import type { CardState } from "@/components/voice/ConfirmCard";
 
-export type CallState = "idle" | "connecting" | "listening" | "speaking" | "ended" | "error";
+export type CallState =
+  "idle" | "connecting" | "listening" | "speaking" | "ended" | "error";
 export type VoiceCall = { id: number; at: number; captions: Caption[] };
 
 const PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPI_PUBLIC_KEY;
@@ -50,7 +51,8 @@ async function ensureMicrophone(): Promise<string | null> {
     if (name === "NotAllowedError") {
       return "Microphone access is blocked. Click the lock icon in the address bar, set Microphone to Allow, reload the page and try again. On a Mac, also check System Settings → Privacy & Security → Microphone.";
     }
-    if (name === "NotFoundError") return "No microphone was found. Connect one and try again.";
+    if (name === "NotFoundError")
+      return "No microphone was found. Connect one and try again.";
     return "The microphone could not be started. Check it and try again.";
   }
 }
@@ -65,6 +67,7 @@ export function useVoiceCall() {
   const vapiRef = useRef<Vapi | null>(null);
   const callIdRef = useRef<string | undefined>(undefined);
   const nextId = useRef(1);
+  const currentCallRef = useRef<number | null>(null);
 
   const setState = useCallback((s: CallState) => {
     stateRef.current = s;
@@ -73,7 +76,8 @@ export function useVoiceCall() {
 
   useEffect(() => () => void vapiRef.current?.stop(), []);
 
-  const active = state === "connecting" || state === "listening" || state === "speaking";
+  const active =
+    state === "connecting" || state === "listening" || state === "speaking";
 
   /** Starts a call; `at` is the number of chat messages before it, for placing it in the conversation. */
   async function start(at: number) {
@@ -85,12 +89,22 @@ export function useVoiceCall() {
     setCard(null);
     callIdRef.current = undefined;
     const id = nextId.current++;
+    currentCallRef.current = id;
     setCalls((list) => [...list, { id, at, captions: [] }]);
     setState("connecting");
 
     const addCaption = (caption: Caption) =>
-      setCalls((list) => list.map((c) => (c.id === id ? { ...c, captions: appendCaption(c.captions, caption) } : c)));
-    const dropIfEmpty = () => setCalls((list) => list.filter((c) => c.id !== id || c.captions.length > 0));
+      setCalls((list) =>
+        list.map((c) =>
+          c.id === id
+            ? { ...c, captions: appendCaption(c.captions, caption) }
+            : c,
+        ),
+      );
+    const dropIfEmpty = () =>
+      setCalls((list) =>
+        list.filter((c) => c.id !== id || c.captions.length > 0),
+      );
 
     const micProblem = await ensureMicrophone();
     if (micProblem) {
@@ -108,7 +122,9 @@ export function useVoiceCall() {
       }).then((r) => r.json());
       if (!gate.ok) {
         setState("idle");
-        setNotice(gate.message ?? gate.error ?? "Calls are unavailable right now.");
+        setNotice(
+          gate.message ?? gate.error ?? "Calls are unavailable right now.",
+        );
         dropIfEmpty();
         return;
       }
@@ -127,7 +143,10 @@ export function useVoiceCall() {
       vapi.on("call-end", () => setState("ended"));
       vapi.on("error", (err) => {
         // Vapi reports a normal hang-up (also a silence or length timeout) as an "ejected" error.
-        if (err?.error?.error?.type === "ejected" || err?.errorMsg === "Meeting has ended") {
+        if (
+          err?.error?.error?.type === "ejected" ||
+          err?.errorMsg === "Meeting has ended"
+        ) {
           setState("ended");
           return;
         }
@@ -137,7 +156,8 @@ export function useVoiceCall() {
         setNotice(
           name === "NotAllowedError"
             ? "Microphone access is blocked. Allow the microphone for this site (lock icon in the address bar) and try again."
-            : name === "TypeError" && String(err?.type ?? "").startsWith("microphone")
+            : name === "TypeError" &&
+                String(err?.type ?? "").startsWith("microphone")
               ? "This browser can't use a microphone here. Open the site in Chrome, Safari or Firefox."
               : "The call dropped. Check your microphone and connection, then try again.",
         );
@@ -152,18 +172,30 @@ export function useVoiceCall() {
               status: "editing",
             }));
           }
-          if (ev?.kind === "saved") setCard((c) => (c ? { ...c, status: "sent" } : c));
+          if (ev?.kind === "saved")
+            setCard((c) => (c ? { ...c, status: "sent" } : c));
         }
-        if (msg?.type === "transcript" && msg.transcriptType === "final" && typeof msg.transcript === "string") {
-          addCaption({ role: msg.role === "user" ? "user" : "assistant", text: msg.transcript });
+        if (
+          msg?.type === "transcript" &&
+          msg.transcriptType === "final" &&
+          typeof msg.transcript === "string"
+        ) {
+          addCaption({
+            role: msg.role === "user" ? "user" : "assistant",
+            text: msg.transcript,
+          });
         }
       });
-      const call = await vapi.start(ASSISTANT_ID!, { metadata: { session_id: sessionId } });
+      const call = await vapi.start(ASSISTANT_ID!, {
+        metadata: { session_id: sessionId },
+      });
       callIdRef.current = call?.id;
     } catch (err) {
       console.error(err);
       setState("error");
-      setNotice("The call could not start. Allow microphone access and try again.");
+      setNotice(
+        "The call could not start. Allow microphone access and try again.",
+      );
     }
   }
 
@@ -214,9 +246,53 @@ export function useVoiceCall() {
         });
       }
     } catch {
-      setCard({ ...card, status: "editing", error: "Could not send. Please try again." });
+      setCard({
+        ...card,
+        status: "editing",
+        error: "Could not send. Please try again.",
+      });
     }
   }
 
-  return { state, active, notice, calls, card, setCard, start, stop, confirmCard, dismissNotice: () => setNotice(null) };
+  /** Typed text during a call goes into the call: the assistant reads it and answers by voice. */
+  function sendText(text: string) {
+    const s = stateRef.current;
+    const id = currentCallRef.current;
+    if (
+      !vapiRef.current ||
+      id === null ||
+      !(s === "listening" || s === "speaking")
+    )
+      return false;
+    vapiRef.current.send({
+      type: "add-message",
+      message: { role: "user", content: text },
+      triggerResponseEnabled: true,
+    });
+    setCalls((list) =>
+      list.map((c) =>
+        c.id === id
+          ? {
+              ...c,
+              captions: appendCaption(c.captions, { role: "user", text }),
+            }
+          : c,
+      ),
+    );
+    return true;
+  }
+
+  return {
+    sendText,
+    state,
+    active,
+    notice,
+    calls,
+    card,
+    setCard,
+    start,
+    stop,
+    confirmCard,
+    dismissNotice: () => setNotice(null),
+  };
 }
