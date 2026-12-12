@@ -41,10 +41,35 @@ export function CallButton({ compact = false }: { compact?: boolean }) {
     );
   }
 
+  /** Asks the browser for the microphone before the call, so the permission prompt shows up front. */
+  async function ensureMicrophone(): Promise<string | null> {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      return "This browser can't use a microphone here. Open the site in Chrome, Safari or Firefox.";
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+      return null;
+    } catch (err) {
+      const name = (err as DOMException)?.name;
+      if (name === "NotAllowedError") {
+        return "Microphone access is blocked. Click the lock icon in the address bar, set Microphone to Allow, reload the page and try again. On a Mac, also check System Settings → Privacy & Security → Microphone.";
+      }
+      if (name === "NotFoundError") return "No microphone was found. Connect one and try again.";
+      return "The microphone could not be started. Check it and try again.";
+    }
+  }
+
   async function start() {
     setNotice(null);
     setCaptions([]);
     setState("connecting");
+    const micProblem = await ensureMicrophone();
+    if (micProblem) {
+      setState("idle");
+      setNotice(micProblem);
+      return;
+    }
     try {
       const sessionId = getSessionId();
       const gate = await fetch("/api/voice/start", {
