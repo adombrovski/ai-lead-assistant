@@ -25,6 +25,8 @@ async function main() {
     name: "Northwind Dental Assistant",
     firstMessage: "Hi, you've reached the Northwind Dental assistant. How can I help you today?",
     maxDurationSeconds: 180,
+    // Callers go quiet while typing into the confirmation card; don't hang up on them.
+    silenceTimeoutSeconds: 90,
     model: {
       provider: "openai",
       model: "gpt-4.1-mini",
