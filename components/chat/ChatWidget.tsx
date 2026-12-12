@@ -381,7 +381,7 @@ export function ChatWidget() {
               />
             </div>
           ) : (
-            <div className="space-y-2 border-t border-mist px-5 py-3">
+            <div className={`space-y-2 border-t border-mist px-5 pb-3 ${consentGiven ? "pt-5" : "pt-3"}`}>
               {!consentGiven && (
                 <label
                   className={`flex items-start gap-2 text-sm ${askedForConsent && !consent ? "rounded-lg bg-amber/20 p-2" : ""}`}
