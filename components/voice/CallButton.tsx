@@ -10,11 +10,11 @@ type Caption = { role: "user" | "assistant"; text: string };
 const PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPI_PUBLIC_KEY;
 const ASSISTANT_ID = process.env.NEXT_PUBLIC_VAPI_ASSISTANT_ID;
 
-// One Vapi client per page, shared by every CallButton.
-let vapiPromise: Promise<Vapi> | null = null;
-function getVapi(): Promise<Vapi> {
-  vapiPromise ??= import("@vapi-ai/web").then(({ default: VapiClient }) => new VapiClient(PUBLIC_KEY!));
-  return vapiPromise;
+// A fresh Vapi client per call: reusing one across calls stacks its internal
+// listeners, so every caption arrives twice from the second call on.
+async function createVapi(): Promise<Vapi> {
+  const { default: VapiClient } = await import("@vapi-ai/web");
+  return new VapiClient(PUBLIC_KEY!);
 }
 
 const STATE_LABEL: Record<CallState, string> = {
@@ -83,9 +83,14 @@ export function CallButton({ compact = false }: { compact?: boolean }) {
         return;
       }
 
-      const vapi = await getVapi();
+      const previous = vapiRef.current;
+      vapiRef.current = null;
+      if (previous) {
+        previous.removeAllListeners();
+        await previous.stop().catch(() => {});
+      }
+      const vapi = await createVapi();
       vapiRef.current = vapi;
-      vapi.removeAllListeners();
       vapi.on("call-start", () => setState("listening"));
       vapi.on("speech-start", () => setState("speaking"));
       vapi.on("speech-end", () => setState("listening"));
@@ -110,7 +115,12 @@ export function CallButton({ compact = false }: { compact?: boolean }) {
       vapi.on("message", (msg) => {
         if (msg?.type === "transcript" && msg.transcriptType === "final" && typeof msg.transcript === "string") {
           const role = msg.role === "user" ? "user" : "assistant";
-          setCaptions((c) => [...c.slice(-5), { role, text: msg.transcript }]);
+          const text = msg.transcript.trim();
+          setCaptions((c) => {
+            const last = c[c.length - 1];
+            if (last && last.role === role && last.text === text) return c;
+            return [...c.slice(-5), { role, text }];
+          });
         }
       });
       await vapi.start(ASSISTANT_ID!, { metadata: { session_id: sessionId } });
