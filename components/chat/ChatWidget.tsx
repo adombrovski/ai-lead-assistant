@@ -123,7 +123,7 @@ export function ChatWidget() {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls="nw-chat"
-        className="fixed right-5 bottom-5 z-40 flex items-center gap-2 rounded-full bg-ink px-5 py-3.5 font-medium text-porcelain shadow-[0_12px_32px_-12px_rgba(23,42,58,0.7)] transition hover:bg-fjord"
+        className="fixed right-5 bottom-5 z-40 flex items-center gap-2 rounded-full bg-ink px-5 py-3.5 font-medium text-porcelain transition hover:bg-fjord"
       >
         <svg
           aria-hidden
@@ -159,14 +159,11 @@ export function ChatWidget() {
           aria-label="Chat with the Northwind Dental assistant"
           className="fixed right-5 bottom-22 z-40 flex h-[min(640px,calc(100dvh-7rem))] w-[min(400px,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-3xl border border-mist bg-paper shadow-[0_32px_64px_-24px_rgba(23,42,58,0.45)]"
         >
-          <header className="flex items-start justify-between gap-3 border-b border-mist px-5 py-4">
+          <header className="flex items-center justify-between gap-3 border-b border-mist px-5 py-4">
             <div>
               <h2 className="font-display text-lg font-semibold">
                 Northwind Dental assistant
               </h2>
-              <p className="text-sm text-ink-soft">
-                Answers from our clinic information. Replies instantly.
-              </p>
             </div>
             {VOICE_CONFIGURED &&
               (voice.active ? (
