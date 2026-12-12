@@ -104,3 +104,38 @@ describe("voice confirmation card wiring", () => {
     expect(p).toMatch(/stop asking/i);
   });
 });
+
+describe("card on request", () => {
+  test("show_details can be called with nothing collected yet", () => {
+    const tool = VAPI_TOOLS.find((t) => t.function.name === "show_details")!;
+    expect(tool.function.parameters.required).toEqual([]);
+  });
+
+  test("empty card: tells the assistant the caller can fill it in", () => {
+    const r = JSON.parse(showDetailsResult({}));
+    expect(r.shown).toBe(true);
+    expect(r.saved).toBe(false);
+    expect(r.error).toBeUndefined();
+    expect(r.next).toMatch(/fill in/i);
+  });
+
+  test("voice prompt opens the card whenever the caller asks to type their details", () => {
+    expect(buildSystemPrompt({ channel: "voice" })).toMatch(/asks to type/i);
+  });
+});
+
+describe("mergeCardDetails", () => {
+  test("assistant's non-empty values win, empty ones keep what the caller typed", async () => {
+    const { mergeCardDetails } = await import("@/lib/vapi/details");
+    const typed = { name: "Max Test", contact: "+49 170 1234567", service: "", urgency: "flexible" as const, preferred_time: "", summary: "" };
+    const fromAssistant = { name: "", contact: "", service: "Cleaning", urgency: "soon" as const, preferred_time: "", summary: "Cleaning" };
+    expect(mergeCardDetails(typed, fromAssistant)).toEqual({
+      name: "Max Test", contact: "+49 170 1234567", service: "Cleaning", urgency: "soon", preferred_time: "", summary: "Cleaning",
+    });
+  });
+  test("no previous card: takes the assistant's details", async () => {
+    const { mergeCardDetails } = await import("@/lib/vapi/details");
+    const d = { name: "A", contact: "", service: "", urgency: "flexible" as const, preferred_time: "", summary: "" };
+    expect(mergeCardDetails(undefined, d)).toEqual(d);
+  });
+});

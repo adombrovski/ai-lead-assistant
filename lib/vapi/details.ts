@@ -29,6 +29,19 @@ export function toCardDetails(args: Record<string, unknown>): CardDetails {
   };
 }
 
+/** Updates the card from a new show_details call without wiping what the caller already typed. */
+export function mergeCardDetails(prev: CardDetails | undefined, next: CardDetails): CardDetails {
+  if (!prev) return next;
+  return {
+    name: next.name || prev.name,
+    contact: next.contact || prev.contact,
+    service: next.service || prev.service,
+    urgency: next.urgency,
+    preferred_time: next.preferred_time || prev.preferred_time,
+    summary: next.summary || prev.summary,
+  };
+}
+
 /** Reads a Vapi "tool-calls" client message: show_details opens the card, save_lead marks it sent. */
 export function cardEventFromMessage(message: unknown): CardEvent | null {
   let event: CardEvent | null = null;
@@ -41,6 +54,16 @@ export function cardEventFromMessage(message: unknown): CardEvent | null {
 
 /** Webhook result for show_details. Nothing is stored here. */
 export function showDetailsResult(args: Record<string, unknown>): string {
+  const d = toCardDetails(args);
+  const missing = (["name", "contact", "service"] as const).filter((k) => !d[k]);
+  if (missing.length) {
+    return JSON.stringify({
+      shown: true,
+      saved: false,
+      missing,
+      next: "The card is on the caller's screen. They can fill in the missing details there (name, phone or email, service), tick the consent box and press Confirm and send — or tell you, and you call show_details again.",
+    });
+  }
   const check = validateSaveLead(args, true);
   if (!check.ok) {
     return JSON.stringify({

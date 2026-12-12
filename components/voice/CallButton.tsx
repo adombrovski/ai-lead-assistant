@@ -3,7 +3,7 @@
 import type Vapi from "@vapi-ai/web";
 import { useEffect, useRef, useState } from "react";
 import { getSessionId } from "@/lib/session";
-import { cardEventFromMessage } from "@/lib/vapi/details";
+import { cardEventFromMessage, mergeCardDetails } from "@/lib/vapi/details";
 import { ConfirmCard, type CardState } from "@/components/voice/ConfirmCard";
 
 type CallState = "idle" | "connecting" | "listening" | "speaking" | "ended" | "error";
@@ -134,7 +134,7 @@ export function CallButton({ compact = false }: { compact?: boolean }) {
         if (msg?.type === "tool-calls") {
           const ev = cardEventFromMessage(msg);
           if (ev?.kind === "show") {
-            setCard((c) => ({ details: ev.details, consent: c?.consent ?? false, status: "editing" }));
+            setCard((c) => ({ details: mergeCardDetails(c?.details, ev.details), consent: c?.consent ?? false, status: "editing" }));
           }
           if (ev?.kind === "saved") setCard((c) => (c ? { ...c, status: "sent" } : c));
         }

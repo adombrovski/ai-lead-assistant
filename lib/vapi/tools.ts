@@ -17,7 +17,7 @@ export const VAPI_TOOLS = [
     function: {
       name: "show_details",
       description:
-        "Show the collected request on the caller's screen so they can check it. Call this before save_lead, and again after any correction. Stores nothing.",
+        "Show the request card on the caller's screen so they can check or type their details. Call it before save_lead, again after any correction, and right away whenever the caller asks to type or see their details — even with nothing collected yet (leave unknown fields out). Stores nothing.",
       parameters: {
         type: "object",
         properties: {
@@ -28,7 +28,7 @@ export const VAPI_TOOLS = [
           preferred_time: { type: "string" },
           summary: { type: "string", description: "One sentence summarising the request" },
         },
-        required: ["name", "contact", "service"],
+        required: [],
       },
     },
   },
