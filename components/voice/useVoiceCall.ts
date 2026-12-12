@@ -140,8 +140,12 @@ export function useVoiceCall() {
       vapi.on("call-start", () => setState("listening"));
       vapi.on("speech-start", () => setState("speaking"));
       vapi.on("speech-end", () => setState("listening"));
-      vapi.on("call-end", () => setState("ended"));
+      vapi.on("call-end", () => {
+        setState("ended");
+        dropIfEmpty();
+      });
       vapi.on("error", (err) => {
+        dropIfEmpty();
         // Vapi reports a normal hang-up (also a silence or length timeout) as an "ejected" error.
         if (
           err?.error?.error?.type === "ejected" ||
@@ -193,9 +197,8 @@ export function useVoiceCall() {
     } catch (err) {
       console.error(err);
       setState("error");
-      setNotice(
-        "The call could not start. Allow microphone access and try again.",
-      );
+      dropIfEmpty();
+      setNotice("The call could not start. Check your connection and try again.");
     }
   }
 
