@@ -1,14 +1,26 @@
 /**
  * A stand-in for the Vapi web client, for local development only
- * (NEXT_PUBLIC_VAPI_MOCK=1). The call connects and then stays silent until
- * hang-up, so the in-call interface can be checked on localhost without
- * a microphone, network or Vapi account.
+ * (NEXT_PUBLIC_VAPI_MOCK=1). The call connects, a second later opens an empty
+ * details card (as the assistant's show_details tool would), and then stays
+ * silent until hang-up. No microphone, network or Vapi account needed.
  */
 type Handler = (payload?: unknown) => void;
 
+const CARD_DELAY_MS = 1000;
+
+const emptyCard = () => ({
+  type: "tool-calls",
+  toolCallList: [
+    {
+      id: `mock-tool-${Date.now()}`,
+      function: { name: "show_details", arguments: {} },
+    },
+  ],
+});
+
 export class MockVapi {
   private handlers = new Map<string, Handler[]>();
-  private timer: ReturnType<typeof setTimeout> | undefined;
+  private timers: ReturnType<typeof setTimeout>[] = [];
   private live = false;
 
   on(event: string, handler: Handler) {
@@ -16,13 +28,20 @@ export class MockVapi {
     return this;
   }
 
-  private emit(event: string) {
-    for (const h of this.handlers.get(event) ?? []) h();
+  private emit(event: string, payload?: unknown) {
+    for (const h of this.handlers.get(event) ?? []) h(payload);
+  }
+
+  private at(ms: number, fn: () => void) {
+    this.timers.push(setTimeout(() => this.live && fn(), ms));
   }
 
   async start(): Promise<{ id: string }> {
     this.live = true;
-    this.timer = setTimeout(() => this.live && this.emit("call-start"), 600);
+    this.at(600, () => {
+      this.emit("call-start");
+      this.at(CARD_DELAY_MS, () => this.emit("message", emptyCard()));
+    });
     return { id: `mock-${Date.now()}` };
   }
 
@@ -34,7 +53,8 @@ export class MockVapi {
   async stop() {
     if (!this.live) return;
     this.live = false;
-    clearTimeout(this.timer);
+    this.timers.forEach(clearTimeout);
+    this.timers = [];
     this.emit("call-end");
   }
 }
