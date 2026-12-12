@@ -68,7 +68,14 @@ export function CallButton({ compact = false }: { compact?: boolean }) {
       vapi.on("error", (err) => {
         console.error("Vapi error", err);
         setState("error");
-        setNotice("The call dropped. Check that your microphone is allowed and try again.");
+        const name = err?.error?.name;
+        setNotice(
+          name === "NotAllowedError"
+            ? "Microphone access is blocked. Allow the microphone for this site (lock icon in the address bar) and try again."
+            : name === "TypeError" && String(err?.type ?? "").startsWith("microphone")
+              ? "This browser can't use a microphone here. Open the site in Chrome, Safari or Firefox."
+              : "The call dropped. Check your microphone and connection, then try again.",
+        );
       });
       vapi.on("message", (msg) => {
         if (msg?.type === "transcript" && msg.transcriptType === "final" && typeof msg.transcript === "string") {
