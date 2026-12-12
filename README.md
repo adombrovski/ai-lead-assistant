@@ -82,7 +82,7 @@ Measured on the seed data: "how much is whitening" scores 0.69 against the white
 | Voice | Vapi Web SDK (Deepgram nova-3 transcription, Vapi voice), assistant created from code |
 | Data | Supabase Postgres + pgvector, Realtime broadcast, row-level security on all tables |
 | Validation | zod |
-| Tests | Vitest: 139 tests |
+| Tests | Vitest: 140 tests |
 | Hosting | Vercel |
 
 ## Safety and privacy
@@ -154,7 +154,7 @@ This project was built with AI coding agents (Claude Code), with a process meant
 
 1. **Spec first.** [`SPEC.md`](SPEC.md) fixes goals, anti-goals, data model, safety rules and acceptance checks before any code.
 2. **Plan.** [`docs/superpowers/plans/`](docs/superpowers/plans/) splits the spec into 11 tasks, each with exact interfaces and the tests that prove it.
-3. **Test-driven tasks.** Every behaviour started as a failing test: validation, redaction, scoring, chat limits, Vapi parsing, the confirmation card, the timeline. There are 139 tests.
+3. **Test-driven tasks.** Every behaviour started as a failing test: validation, redaction, scoring, chat limits, Vapi parsing, the confirmation card, the timeline. There are 140 tests.
 4. **Independent review.** A fresh reviewer read the whole branch. Its findings, such as names in non-Latin scripts and spoken phone numbers slipping through redaction, were fixed test-first.
 5. **Live testing.** Real calls and chats exposed what tests could not: a missing database grant, retrieval missing multi-part questions, doubled captions on the second call, mis-heard phone numbers, and a call panel that ended up off-screen. The confirmation card and the single chat-and-voice widget came out of this round.
 
