@@ -28,6 +28,11 @@ import {
   saveConsent,
 } from "@/lib/consent";
 import { buildTimeline } from "@/lib/voice/timeline";
+import {
+  nextDeleteState,
+  type DeleteEvent,
+  type DeleteState,
+} from "@/lib/deleteFlow";
 
 const MAX_CHARS = 1000;
 const SUGGESTIONS = [
@@ -48,6 +53,7 @@ export function ChatWidget() {
   const setConsent = (value: boolean) => {
     setConsentState(value);
     saveConsent(value);
+    if (value) deleteStep("activity");
     if (!value) setConsentGiven(false);
   };
   // Sending a message (or a confirmed card) with the tick gives consent: the tick is no longer shown.
@@ -55,9 +61,15 @@ export function ChatWidget() {
     markConsentGiven();
     setConsentGiven(true);
   };
-  const [deleteState, setDeleteState] = useState<
-    "idle" | "confirm" | "done" | "error"
-  >("idle");
+  const [deleteState, setDeleteState] = useState<DeleteState>("idle");
+  const deleteStep = (event: DeleteEvent) =>
+    setDeleteState((s) => nextDeleteState(s, event));
+  // The "deleted" note stays briefly, then the button comes back for anything saved later.
+  useEffect(() => {
+    if (deleteState !== "done" && deleteState !== "error") return;
+    const t = setTimeout(() => deleteStep("timeout"), 5000);
+    return () => clearTimeout(t);
+  }, [deleteState]);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -81,12 +93,6 @@ export function ChatWidget() {
     };
   });
   const sendRef = useRef<(text: string) => void>(() => {});
-  useEffect(() => {
-    sendRef.current = (text) => {
-      setOpen(true);
-      send(text);
-    };
-  });
   useEffect(() => {
     const onOpen = () => setOpen(true);
     const onClose = () => setOpen(false);
@@ -165,21 +171,29 @@ export function ChatWidget() {
       { body: { sessionId: getSessionId(), consent } },
     );
     if (consent) giveConsent();
+    deleteStep("activity");
     setInput("");
-  }
+  } // nw("send", text) from the host page goes through the same path as typing.
+  useEffect(() => {
+    sendRef.current = (text) => {
+      setOpen(true);
+      send(text);
+    };
+  });
 
   async function deleteData() {
+    deleteStep("start");
     try {
       const res = await fetch(apiUrl("/api/delete"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ session_id: getSessionId() }),
       });
-      setDeleteState(res.ok ? "done" : "error");
+      deleteStep(res.ok ? "succeeded" : "failed");
       // Deleting the data also withdraws the consent tick.
       if (res.ok) setConsent(false);
     } catch {
-      setDeleteState("error");
+      deleteStep("failed");
     }
   }
 
@@ -495,7 +509,7 @@ export function ChatWidget() {
                   {deleteState === "idle" && (
                     <button
                       type="button"
-                      onClick={() => setDeleteState("confirm")}
+                      onClick={() => deleteStep("ask")}
                       className="underline"
                     >
                       Delete my data
@@ -513,19 +527,29 @@ export function ChatWidget() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setDeleteState("idle")}
+                        onClick={() => deleteStep("cancel")}
                         className="underline"
                       >
                         Cancel
                       </button>
                     </span>
                   )}
+                  {deleteState === "deleting" && (
+                    <span role="status">Deleting…</span>
+                  )}
                   {deleteState === "done" && (
                     <span role="status">Your data was deleted.</span>
                   )}
                   {deleteState === "error" && (
-                    <span role="alert" className="text-hot">
-                      Deleting failed. Try again in a minute.
+                    <span role="alert" className="flex gap-3 text-hot">
+                      <span>Deleting failed.</span>
+                      <button
+                        type="button"
+                        onClick={() => deleteStep("ask")}
+                        className="font-semibold underline"
+                      >
+                        Try again
+                      </button>
                     </span>
                   )}
                 </div>
