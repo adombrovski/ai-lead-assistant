@@ -3,8 +3,6 @@ import { viewLead } from "@/lib/leads/redact";
 import type { LeadRow } from "@/lib/leads/types";
 import { isUuid, jsonError, limitByIp } from "@/lib/http";
 
-export const dynamic = "force-dynamic";
-
 export async function GET(req: Request) {
   const limited = limitByIp(req, "leads");
   if (limited) return limited;
