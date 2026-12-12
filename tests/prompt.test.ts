@@ -50,3 +50,11 @@ describe("buildSystemPrompt (voice)", () => {
     expect(prompt).toContain("consent");
   });
 });
+
+describe("live-test fixes", () => {
+  test("one contact method is enough and save happens without extra questions", () => {
+    const prompt = buildSystemPrompt({ channel: "chat", knowledge: [] });
+    expect(prompt).toContain("One contact method (phone or email) is enough");
+    expect(prompt).toContain("Do not ask for both");
+  });
+});

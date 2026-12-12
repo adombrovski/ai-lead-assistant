@@ -15,7 +15,7 @@ import { searchKnowledge, type KnowledgeHit } from "@/lib/rag/search";
 import { validateSaveLead } from "@/lib/leads/validate";
 import { saveLead, updateTranscript } from "@/lib/leads/save";
 import { consumeDaily, LIMIT_MESSAGE } from "@/lib/limits/daily-cap";
-import { checkMessages, lastUserText, MAX_HISTORY, toTranscript } from "@/lib/chat/messages";
+import { checkMessages, MAX_HISTORY, retrievalQuery, toTranscript } from "@/lib/chat/messages";
 import { isUuid, jsonError, limitByIp } from "@/lib/http";
 
 export const maxDuration = 30;
@@ -49,10 +49,9 @@ export async function POST(req: Request) {
 
   if (!(await consumeDaily("chat").catch(() => false))) return staticReply(LIMIT_MESSAGE);
 
-  const question = lastUserText(messages);
   let knowledge: KnowledgeHit[] = [];
   try {
-    knowledge = await searchKnowledge(question);
+    knowledge = await searchKnowledge(retrievalQuery(messages), 6);
   } catch (err) {
     console.error(err);
   }

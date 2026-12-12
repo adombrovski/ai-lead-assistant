@@ -5,7 +5,8 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export type KnowledgeHit = { source: string; content: string; similarity: number };
 
-export const MIN_SIMILARITY = 0.3;
+// Tuned on the seed knowledge base: on-topic questions score 0.4–0.7, off-topic ~0.2.
+export const MIN_SIMILARITY = 0.25;
 
 export async function embedQuery(text: string): Promise<number[]> {
   const { embedding } = await embed({ model: embeddingModel(), value: text });

@@ -83,3 +83,16 @@ describe("review fixes: history limits", () => {
     expect(checkMessages(many)).toMatch(/40/);
   });
 });
+
+describe("retrievalQuery", () => {
+  test("combines the last two user messages for follow-up questions", async () => {
+    const { retrievalQuery } = await import("@/lib/chat/messages");
+    expect(retrievalQuery([msg("user", "How much is whitening?"), msg("assistant", "350 EUR"), msg("user", "and on Saturday?")])).toBe(
+      "How much is whitening?\nand on Saturday?",
+    );
+  });
+  test("single message is used as is", async () => {
+    const { retrievalQuery } = await import("@/lib/chat/messages");
+    expect(retrievalQuery([msg("user", "Hours?")])).toBe("Hours?");
+  });
+});

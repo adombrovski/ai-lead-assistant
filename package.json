@@ -9,7 +9,8 @@
     "lint": "eslint",
     "test": "vitest run",
     "ingest": "tsx scripts/ingest.ts",
-    "vapi:setup": "tsx scripts/vapi-setup.ts"
+    "vapi:setup": "tsx scripts/vapi-setup.ts",
+    "seed": "tsx scripts/seed.ts"
   },
   "dependencies": {
     "@ai-sdk/openai": "^4.0.134",

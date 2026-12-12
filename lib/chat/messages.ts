@@ -28,6 +28,16 @@ export function lastUserText(messages: LooseMessage[]): string {
   return last ? textOf(last).trim() : "";
 }
 
+/** Search query for the knowledge base: the last two user messages, so follow-ups keep their context. */
+export function retrievalQuery(messages: LooseMessage[]): string {
+  return messages
+    .filter((m) => m.role === "user")
+    .slice(-2)
+    .map((m) => textOf(m).trim())
+    .filter(Boolean)
+    .join("\n");
+}
+
 /** Returns an error message for an unacceptable request, or null if fine. */
 export function checkMessages(messages: unknown): string | null {
   if (!Array.isArray(messages) || messages.length === 0) return "messages must be a non-empty array";
