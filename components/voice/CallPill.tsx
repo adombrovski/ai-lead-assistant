@@ -31,13 +31,15 @@ export function CallPill({
   return (
     <div
       role="status"
-      className="flex items-center gap-3 rounded-full bg-ink py-1.5 pr-1.5 pl-5 text-porcelain"
+      className="flex w-72 max-w-full items-center gap-3 rounded-full bg-ink py-1.5 pr-1.5 pl-5 text-porcelain"
     >
       <span
         aria-hidden
         className={`size-2.5 rounded-full ${state === "connecting" ? "bg-amber" : "animate-pulse bg-hot"}`}
       />
-      <span className="text-sm font-medium">{CALL_STATE_LABEL[state]}</span>
+      <span className="min-w-0 flex-1 truncate text-sm font-medium">
+        {CALL_STATE_LABEL[state]}
+      </span>
       <span className="text-sm text-porcelain/60 tabular-nums">
         {elapsed(startedAt, now)}
       </span>
@@ -46,7 +48,7 @@ export function CallPill({
         onClick={onHangUp}
         aria-label="End call"
         title="End call"
-        className="ml-2 grid size-10 place-items-center rounded-full bg-hot text-paper transition hover:brightness-110"
+        className="grid size-10 shrink-0 place-items-center rounded-full bg-hot text-paper transition hover:brightness-110"
       >
         <svg
           aria-hidden
