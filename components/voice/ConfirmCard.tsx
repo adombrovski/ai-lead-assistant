@@ -29,7 +29,7 @@ export function ConfirmCard({
 }) {
   if (card.status === "sent") {
     return (
-      <div className="mt-4 max-w-md rounded-2xl border border-fjord/40 bg-paper p-4 text-sm">
+      <div data-confirm-card className="mt-4 rounded-2xl border border-fjord/40 bg-porcelain p-4 text-sm">
         <p className="font-semibold text-fjord">✓ Request sent to the front desk</p>
         <p className="mt-1 text-ink-soft">
           {card.details.name}, {card.details.service}. The front desk will confirm within one working day.
@@ -44,7 +44,8 @@ export function ConfirmCard({
 
   return (
     <form
-      className="mt-4 max-w-md rounded-2xl border-2 border-amber bg-paper p-4 text-sm"
+      data-confirm-card
+      className="mt-4 rounded-2xl border-2 border-amber bg-porcelain p-4 text-sm"
       onSubmit={(e) => {
         e.preventDefault();
         onSubmit();
@@ -61,7 +62,7 @@ export function ConfirmCard({
               onChange={(e) => set(key, e.target.value)}
               maxLength={80}
               disabled={sending}
-              className="rounded-lg border border-mist bg-porcelain px-3 py-1.5 focus:border-fjord focus:outline-none"
+              className="rounded-lg border border-mist bg-paper px-3 py-1.5 focus:border-fjord focus:outline-none"
             />
           </label>
         ))}

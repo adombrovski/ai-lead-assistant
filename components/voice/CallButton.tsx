@@ -33,6 +33,17 @@ export function CallButton({ compact = false }: { compact?: boolean }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [captions, setCaptions] = useState<Caption[]>([]);
   const [card, setCard] = useState<CardState | null>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const panelBodyRef = useRef<HTMLDivElement | null>(null);
+
+  // Keep the confirmation card (or, before it appears, the newest caption) in view.
+  const cardStatus = card?.status;
+  useEffect(() => {
+    const el = panelBodyRef.current;
+    if (!el) return;
+    const cardEl = el.querySelector<HTMLElement>("[data-confirm-card]");
+    el.scrollTo({ top: cardEl ? cardEl.offsetTop - 8 : el.scrollHeight, behavior: "smooth" });
+  }, [captions, cardStatus]);
   const vapiRef = useRef<Vapi | null>(null);
   const callIdRef = useRef<string | undefined>(undefined);
   const active = state === "connecting" || state === "listening" || state === "speaking";
@@ -68,6 +79,7 @@ export function CallButton({ compact = false }: { compact?: boolean }) {
     setNotice(null);
     setCaptions([]);
     setCard(null);
+    setPanelOpen(true);
     callIdRef.current = undefined;
     setState("connecting");
     const micProblem = await ensureMicrophone();
@@ -219,23 +231,46 @@ export function CallButton({ compact = false }: { compact?: boolean }) {
         </p>
       )}
 
-      {!compact && (active || captions.length > 0) && (
-        <div className="mt-4 max-w-md rounded-2xl border border-mist bg-paper p-4 text-sm">
-          <p className="flex items-center gap-2 font-semibold">
+      {panelOpen && (active || captions.length > 0 || card) && (
+        <section
+          aria-label="Voice call"
+          className="fixed inset-x-3 bottom-3 z-[60] flex max-h-[calc(100dvh-1.5rem)] flex-col overflow-hidden rounded-2xl border border-mist bg-paper text-left text-sm text-ink shadow-xl sm:inset-x-auto sm:bottom-6 sm:left-6 sm:w-[24rem]"
+        >
+          <header className="flex items-center gap-2 border-b border-mist px-4 py-3">
             {active && <span aria-hidden className="size-2 animate-pulse rounded-full bg-hot" />}
-            {STATE_LABEL[state]}
-          </p>
-          <ul className="mt-2 space-y-1">
-            {captions.map((c, i) => (
-              <li key={i} className={c.role === "user" ? "text-ink" : "text-fjord"}>
-                <span className="font-medium">{c.role === "user" ? "You: " : "Assistant: "}</span>
-                {c.text}
-              </li>
-            ))}
-          </ul>
-        </div>
+            <p className="font-semibold">{STATE_LABEL[state] || "Voice call"}</p>
+            <div className="ml-auto flex items-center gap-2">
+              {active ? (
+                <button type="button" onClick={stop} className="rounded-full border border-hot px-3 py-1 text-xs font-medium text-hot">
+                  End call
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setPanelOpen(false)}
+                  aria-label="Close call panel"
+                  className="rounded-full px-2 py-1 text-ink-soft hover:text-ink"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          </header>
+          <div ref={panelBodyRef} className="relative overflow-y-auto px-4 pb-4">
+            {captions.length > 0 && (
+              <ul className="mt-3 space-y-1">
+                {captions.map((c, i) => (
+                  <li key={i} className={c.role === "user" ? "text-ink" : "text-fjord"}>
+                    <span className="font-medium">{c.role === "user" ? "You: " : "Assistant: "}</span>
+                    {c.text}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {card && <ConfirmCard card={card} onChange={setCard} onSubmit={confirmCard} />}
+          </div>
+        </section>
       )}
-      {!compact && card && <ConfirmCard card={card} onChange={setCard} onSubmit={confirmCard} />}
     </div>
   );
 }
