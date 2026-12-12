@@ -99,6 +99,8 @@ export async function updateTranscript(
   source: LeadSource,
   transcript: TranscriptMessage[],
 ): Promise<void> {
+  // A silent or failed call reports an empty transcript; keep the one already saved.
+  if (transcript.length === 0) return;
   const { data, error } = await supabaseAdmin()
     .from("leads")
     .update({ transcript, updated_at: new Date().toISOString() })
