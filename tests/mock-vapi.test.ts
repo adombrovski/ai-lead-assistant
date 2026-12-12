@@ -46,4 +46,15 @@ describe("MockVapi (local call UI without Vapi)", () => {
     await vi.runAllTimersAsync();
     expect(events.map((e) => e.name)).toEqual(["call-start", "call-end"]);
   });
+
+  test("a second call can replace the first: listeners are cleared, the old call ends silently", async () => {
+    vi.useFakeTimers();
+    const first = new MockVapi();
+    const events = record(first);
+    await first.start();
+    await vi.advanceTimersByTimeAsync(700);
+    first.removeAllListeners();
+    await first.stop();
+    expect(events.map((e) => e.name)).toEqual(["call-start"]);
+  });
 });

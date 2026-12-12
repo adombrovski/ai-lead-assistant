@@ -28,6 +28,11 @@ export class MockVapi {
     return this;
   }
 
+  removeAllListeners() {
+    this.handlers.clear();
+    return this;
+  }
+
   private emit(event: string, payload?: unknown) {
     for (const h of this.handlers.get(event) ?? []) h(payload);
   }

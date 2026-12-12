@@ -14,7 +14,7 @@ import {
   useVoiceCall,
   VOICE_CONFIGURED,
 } from "@/components/voice/useVoiceCall";
-import { CONSENT_COPY } from "@/lib/consent";
+import { CONSENT_COPY, loadConsent, saveConsent } from "@/lib/consent";
 import { buildTimeline } from "@/lib/voice/timeline";
 
 const MAX_CHARS = 1000;
@@ -29,7 +29,13 @@ type ToolOutput = { saved?: boolean; error?: string };
 export function ChatWidget() {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
-  const [consent, setConsent] = useState(false);
+  // Safe to read on first render: the checkbox only renders once the widget is opened.
+  const [consent, setConsentState] = useState(loadConsent);
+  // The chat tick and the call card tick are one choice, remembered across reloads.
+  const setConsent = (value: boolean) => {
+    setConsentState(value);
+    saveConsent(value);
+  };
   const [deleteState, setDeleteState] = useState<
     "idle" | "confirm" | "done" | "error"
   >("idle");
@@ -41,6 +47,11 @@ export function ChatWidget() {
   );
   const { messages, sendMessage, status, error } = useChat({ transport });
   const voice = useVoiceCall();
+  const { card, setCard } = voice;
+  useEffect(() => {
+    if (card && card.status === "editing" && card.consent !== consent)
+      setCard({ ...card, consent });
+  }, [card, consent, setCard]);
 
   // Page buttons open the widget and start the call here, so chat and call share one interface.
   const startCallRef = useRef<() => void>(() => {});
@@ -113,6 +124,8 @@ export function ChatWidget() {
         body: JSON.stringify({ session_id: getSessionId() }),
       });
       setDeleteState(res.ok ? "done" : "error");
+      // Deleting the data also withdraws the consent tick.
+      if (res.ok) setConsent(false);
     } catch {
       setDeleteState("error");
     }
@@ -265,7 +278,11 @@ export function ChatWidget() {
                     {isLast && voice.card && (
                       <ConfirmCard
                         card={voice.card}
-                        onChange={voice.setCard}
+                        onChange={(next) => {
+                          if (next.consent !== consent)
+                            setConsent(next.consent);
+                          voice.setCard(next);
+                        }}
                         onSubmit={voice.confirmCard}
                       />
                     )}
