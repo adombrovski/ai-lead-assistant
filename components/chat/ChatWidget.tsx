@@ -2,9 +2,15 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
-import Link from "next/link";
+import { apiUrl } from "@/lib/embed/apiBase";
 import { useEffect, useRef, useState } from "react";
-import { getSessionId, OPEN_CHAT_EVENT } from "@/lib/session";
+import {
+  CLOSE_CHAT_EVENT,
+  getSessionId,
+  OPEN_CHAT_EVENT,
+  SEND_TEXT_EVENT,
+} from "@/lib/session";
+import { emitWidgetEvent } from "@/lib/embed/commands";
 import { PhoneIcon } from "@/components/voice/CallButton";
 import { ConfirmCard } from "@/components/voice/ConfirmCard";
 import { CallPill } from "@/components/voice/CallPill";
@@ -56,7 +62,7 @@ export function ChatWidget() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const [transport] = useState(
-    () => new DefaultChatTransport({ api: "/api/chat" }),
+    () => new DefaultChatTransport({ api: apiUrl("/api/chat") }),
   );
   const { messages, sendMessage, status, error } = useChat({ transport });
   const voice = useVoiceCall();
@@ -74,14 +80,30 @@ export function ChatWidget() {
       void voice.start(messages.length);
     };
   });
+  const sendRef = useRef<(text: string) => void>(() => {});
+  useEffect(() => {
+    sendRef.current = (text) => {
+      setOpen(true);
+      send(text);
+    };
+  });
   useEffect(() => {
     const onOpen = () => setOpen(true);
+    const onClose = () => setOpen(false);
     const onCall = () => startCallRef.current();
+    const onSend = (e: Event) => {
+      const text = (e as CustomEvent<unknown>).detail;
+      if (typeof text === "string") sendRef.current(text);
+    };
     window.addEventListener(OPEN_CHAT_EVENT, onOpen);
+    window.addEventListener(CLOSE_CHAT_EVENT, onClose);
     window.addEventListener(START_CALL_EVENT, onCall);
+    window.addEventListener(SEND_TEXT_EVENT, onSend);
     return () => {
       window.removeEventListener(OPEN_CHAT_EVENT, onOpen);
+      window.removeEventListener(CLOSE_CHAT_EVENT, onClose);
       window.removeEventListener(START_CALL_EVENT, onCall);
+      window.removeEventListener(SEND_TEXT_EVENT, onSend);
     };
   }, []);
 
@@ -117,6 +139,22 @@ export function ChatWidget() {
     ),
   );
 
+  // Tell the host page when a request is saved (chat tool result or the call card).
+  const savedInChat = messages.filter((m) =>
+    m.parts.some(
+      (p) =>
+        p.type === "tool-save_lead" &&
+        "output" in p &&
+        (p.output as ToolOutput)?.saved === true,
+    ),
+  ).length;
+  const savedSeen = useRef(savedInChat);
+  useEffect(() => {
+    if (savedInChat > savedSeen.current)
+      emitWidgetEvent(window, "lead-saved", { source: "chat" });
+    savedSeen.current = savedInChat;
+  }, [savedInChat]);
+
   function send(text: string) {
     const value = text.trim();
     if (!value || value.length > MAX_CHARS) return;
@@ -132,7 +170,7 @@ export function ChatWidget() {
 
   async function deleteData() {
     try {
-      const res = await fetch("/api/delete", {
+      const res = await fetch(apiUrl("/api/delete"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ session_id: getSessionId() }),
@@ -298,7 +336,12 @@ export function ChatWidget() {
                           voice.setCard(next);
                         }}
                         onSubmit={async () => {
-                          if (await voice.confirmCard()) giveConsent();
+                          if (await voice.confirmCard()) {
+                            giveConsent();
+                            emitWidgetEvent(window, "lead-saved", {
+                              source: "voice",
+                            });
+                          }
                         }}
                         consentGiven={consentGiven}
                       />
@@ -381,7 +424,9 @@ export function ChatWidget() {
               />
             </div>
           ) : (
-            <div className={`space-y-2 border-t border-mist px-5 ${consentGiven ? "py-5" : "pt-3 pb-4"}`}>
+            <div
+              className={`space-y-2 border-t border-mist px-5 ${consentGiven ? "py-5" : "pt-3 pb-4"}`}
+            >
               {!consentGiven && (
                 <label
                   className={`flex items-start gap-2 text-sm ${askedForConsent && !consent ? "rounded-lg bg-amber/20 p-2" : ""}`}
@@ -394,9 +439,14 @@ export function ChatWidget() {
                   />
                   <span>
                     {CONSENT_COPY} (
-                    <Link href="/privacy" className="underline" target="_blank">
+                    <a
+                      href={apiUrl("/privacy")}
+                      className="underline"
+                      target="_blank"
+                      rel="noopener"
+                    >
                       privacy note
-                    </Link>
+                    </a>
                     ).
                   </span>
                 </label>

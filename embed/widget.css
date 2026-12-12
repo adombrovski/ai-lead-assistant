@@ -1,0 +1,34 @@
+/* Styles for the widget inside its shadow root. Built by scripts/build-widget.mjs. */
+@import "tailwindcss" source(none);
+@import "../styles/theme.css";
+@source "../components/chat";
+@source "../components/voice";
+
+:host {
+  all: initial;
+  --font-bricolage: "Bricolage Grotesque";
+  --font-instrument: "Instrument Sans";
+}
+
+/*
+ * The page's own rules (even "* { color: … !important }") can reach the host
+ * element and be inherited from it, so the widget's base styles sit on an
+ * inner root that no page selector can match.
+ */
+[data-nw-root] {
+  all: initial;
+  display: contents;
+  font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Keyboard focus ring, as on the clinic site; fields keep their own focus border. */
+@layer base {
+  :focus-visible {
+    outline: 3px solid var(--color-amber);
+    outline-offset: 2px;
+  }
+}

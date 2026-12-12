@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { cardEventFromMessage, showDetailsResult } from "@/lib/vapi/details";
+import { cardEventFromMessage } from "@/lib/vapi/details";
+import { showDetailsResult } from "@/lib/vapi/showDetails";
 import { parseConfirmBody } from "@/lib/vapi/confirm";
 import { VAPI_TOOLS } from "@/lib/vapi/tools";
 import { buildSystemPrompt } from "@/lib/prompt";

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { apiUrl } from "@/lib/embed/apiBase";
 import { CONSENT_COPY } from "@/lib/consent";
 import type { CardDetails } from "@/lib/vapi/details";
 
@@ -98,9 +98,14 @@ export function ConfirmCard({
           />
           <span>
             {CONSENT_COPY} (
-            <Link href="/privacy" className="underline" target="_blank">
+            <a
+              href={apiUrl("/privacy")}
+              className="underline"
+              target="_blank"
+              rel="noopener"
+            >
               privacy note
-            </Link>
+            </a>
             ).
           </span>
         </label>

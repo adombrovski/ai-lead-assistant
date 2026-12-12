@@ -3,6 +3,7 @@
 import type Vapi from "@vapi-ai/web";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getSessionId } from "@/lib/session";
+import { apiUrl } from "@/lib/embed/apiBase";
 import { cardEventFromMessage, mergeCardDetails } from "@/lib/vapi/details";
 import { appendCaption, type Caption } from "@/lib/voice/timeline";
 import type { CardState } from "@/components/voice/ConfirmCard";
@@ -125,7 +126,7 @@ export function useVoiceCall() {
       const sessionId = getSessionId();
       const gate = MOCK
         ? { ok: true }
-        : await fetch("/api/voice/start", {
+        : await fetch(apiUrl("/api/voice/start"), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ sessionId }),
@@ -228,7 +229,7 @@ export function useVoiceCall() {
     if (!card) return false;
     setCard({ ...card, status: "sending", error: undefined });
     try {
-      const res = await fetch("/api/voice/confirm", {
+      const res = await fetch(apiUrl("/api/voice/confirm"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

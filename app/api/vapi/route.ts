@@ -3,7 +3,7 @@ import { env } from "@/lib/env.server";
 import { searchKnowledge } from "@/lib/rag/search";
 import { validateSaveLead } from "@/lib/leads/validate";
 import { saveLead, updateTranscript } from "@/lib/leads/save";
-import { showDetailsResult } from "@/lib/vapi/details";
+import { showDetailsResult } from "@/lib/vapi/showDetails";
 import { extractCallId, extractSessionId, extractTranscript, parseToolCalls, type VapiToolCall } from "@/lib/vapi/parse";
 
 export const maxDuration = 30;

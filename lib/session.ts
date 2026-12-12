@@ -16,3 +16,7 @@ export const OPEN_CHAT_EVENT = "nw:open-chat";
 export function openChat() {
   window.dispatchEvent(new Event(OPEN_CHAT_EVENT));
 }
+
+/** The embed script's nw("close") and nw("send", text) reach the widget through these. */
+export const CLOSE_CHAT_EVENT = "nw:close-chat";
+export const SEND_TEXT_EVENT = "nw:send-text";

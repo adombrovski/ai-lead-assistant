@@ -1,7 +1,11 @@
 import type { NextConfig } from "next";
+import { widgetCorsHeaders } from "./lib/embed/cors";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // The embeddable widget (public/widget/) runs on other sites.
+  async headers() {
+    return widgetCorsHeaders();
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

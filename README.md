@@ -73,6 +73,29 @@ flowchart LR
 
 Measured on the seed data: "how much is whitening" scores 0.69 against the whitening file. "Do you remove tattoos" scores 0.22, below the threshold, so the assistant says it doesn't know.
 
+## Embed it on any website
+
+The same widget ships as a script for other sites: one snippet, mounted in a shadow root so the host page's CSS and the widget's CSS never touch. Live demo on a deliberately ugly "other site": [/embed-demo.html](https://ai-lead-assistant-seven.vercel.app/embed-demo.html).
+
+```html
+<script>
+  (function (w, d, s, o, f, js, fjs) {
+    w[o] = w[o] || function () { (w[o].q = w[o].q || []).push(arguments); };
+    js = d.createElement(s); fjs = d.getElementsByTagName(s)[0];
+    js.type = "module"; js.src = f; js.async = true;
+    fjs.parentNode.insertBefore(js, fjs);
+  })(window, document, "script", "nw", "https://ai-lead-assistant-seven.vercel.app/widget/widget.js");
+  nw("init");
+</script>
+```
+
+- **Control:** `nw("open")`, `nw("close")`, `nw("call")`, `nw("send", "How much is whitening?")`. Calls made before the script loads are queued; a bad call logs a warning and never breaks the page.
+- **Events:** `northwind:ready` and `northwind:lead-saved` (`detail.source` is `chat` or `voice`) on `window`.
+- **Isolation:** Tailwind CSS is injected into the shadow root, `rem` is rewritten to `px` (the host's root font size can't resize the widget) and `@property` defaults move to `:host` (browsers ignore `@property` in a shadow root). Base styles sit on an inner root, so even `* { color: red !important }` on the page doesn't leak in.
+- **Size:** `widget.js` is ~460 KB minified; the voice SDK (~340 KB) loads only when a call starts. No source maps are published.
+- **Server:** CORS is open only for the widget's files and the four endpoints it calls (`lib/embed/cors.ts`); the Vapi webhook and the dashboard API stay same-origin. Voice calls work only on origins allowed by the Vapi public key; chat works anywhere.
+- **Build:** `npm run build:widget` (part of `npm run build`) → `public/widget/`.
+
 ## Stack
 
 | Layer | Choice |
@@ -82,7 +105,7 @@ Measured on the seed data: "how much is whitening" scores 0.69 against the white
 | Voice | Vapi Web SDK (Deepgram nova-3 transcription, Vapi voice), assistant created from code |
 | Data | Supabase Postgres + pgvector, Realtime broadcast, row-level security on all tables |
 | Validation | zod |
-| Tests | Vitest: 140 tests |
+| Tests | Vitest: 163 tests |
 | Hosting | Vercel |
 
 ## Safety and privacy
@@ -154,7 +177,7 @@ This project was built with AI coding agents (Claude Code), with a process meant
 
 1. **Spec first.** [`SPEC.md`](SPEC.md) fixes goals, anti-goals, data model, safety rules and acceptance checks before any code.
 2. **Plan.** [`docs/superpowers/plans/`](docs/superpowers/plans/) splits the spec into 11 tasks, each with exact interfaces and the tests that prove it.
-3. **Test-driven tasks.** Every behaviour started as a failing test: validation, redaction, scoring, chat limits, Vapi parsing, the confirmation card, the timeline. There are 140 tests.
+3. **Test-driven tasks.** Every behaviour started as a failing test: validation, redaction, scoring, chat limits, Vapi parsing, the confirmation card, the timeline. There are 163 tests.
 4. **Independent review.** A fresh reviewer read the whole branch. Its findings, such as names in non-Latin scripts and spoken phone numbers slipping through redaction, were fixed test-first.
 5. **Live testing.** Real calls and chats exposed what tests could not: a missing database grant, retrieval missing multi-part questions, doubled captions on the second call, mis-heard phone numbers, and a call panel that ended up off-screen. The confirmation card and the single chat-and-voice widget came out of this round.
 

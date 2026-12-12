@@ -4,13 +4,14 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "npm run build:widget && next build",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
     "ingest": "tsx scripts/ingest.ts",
     "vapi:setup": "tsx scripts/vapi-setup.ts",
-    "seed": "tsx scripts/seed.ts"
+    "seed": "tsx scripts/seed.ts",
+    "build:widget": "tsx scripts/build-widget.mts"
   },
   "dependencies": {
     "@ai-sdk/openai": "^4.0.134",
@@ -25,12 +26,14 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@tailwindcss/cli": "^4.3.3",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^26.6.12",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "cloudflared": "^0.9.0",
     "dotenv": "^18.0.10",
+    "esbuild": "^0.28.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
     "tailwindcss": "4.3.3",

@@ -46,3 +46,8 @@ next-env.d.ts
 
 # local tooling
 .claude/
+
+# embeddable widget build output
+/.widget-build
+/public/widget/
+/public/widget.js
