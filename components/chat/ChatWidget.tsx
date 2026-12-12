@@ -14,7 +14,13 @@ import {
   useVoiceCall,
   VOICE_CONFIGURED,
 } from "@/components/voice/useVoiceCall";
-import { CONSENT_COPY, loadConsent, saveConsent } from "@/lib/consent";
+import {
+  CONSENT_COPY,
+  isConsentGiven,
+  loadConsent,
+  markConsentGiven,
+  saveConsent,
+} from "@/lib/consent";
 import { buildTimeline } from "@/lib/voice/timeline";
 
 const MAX_CHARS = 1000;
@@ -32,9 +38,16 @@ export function ChatWidget() {
   // Safe to read on first render: the checkbox only renders once the widget is opened.
   const [consent, setConsentState] = useState(loadConsent);
   // The chat tick and the call card tick are one choice, remembered across reloads.
+  const [consentGiven, setConsentGiven] = useState(isConsentGiven);
   const setConsent = (value: boolean) => {
     setConsentState(value);
     saveConsent(value);
+    if (!value) setConsentGiven(false);
+  };
+  // Sending a message (or a confirmed card) with the tick gives consent: the tick is no longer shown.
+  const giveConsent = () => {
+    markConsentGiven();
+    setConsentGiven(true);
   };
   const [deleteState, setDeleteState] = useState<
     "idle" | "confirm" | "done" | "error"
@@ -113,6 +126,7 @@ export function ChatWidget() {
       { text: value },
       { body: { sessionId: getSessionId(), consent } },
     );
+    if (consent) giveConsent();
     setInput("");
   }
 
@@ -283,7 +297,10 @@ export function ChatWidget() {
                             setConsent(next.consent);
                           voice.setCard(next);
                         }}
-                        onSubmit={voice.confirmCard}
+                        onSubmit={async () => {
+                          if (await voice.confirmCard()) giveConsent();
+                        }}
+                        consentGiven={consentGiven}
                       />
                     )}
                   </div>
@@ -365,7 +382,7 @@ export function ChatWidget() {
             </div>
           ) : (
             <div className="space-y-2 border-t border-mist px-5 py-3">
-              {
+              {!consentGiven && (
                 <label
                   className={`flex items-start gap-2 text-sm ${askedForConsent && !consent ? "rounded-lg bg-amber/20 p-2" : ""}`}
                 >
@@ -383,7 +400,7 @@ export function ChatWidget() {
                     ).
                   </span>
                 </label>
-              }
+              )}
 
               <form
                 onSubmit={(e) => {

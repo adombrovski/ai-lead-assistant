@@ -11,7 +11,10 @@ export type CardState = {
   error?: string;
 };
 
-const FIELDS: { key: "name" | "contact" | "service" | "preferred_time"; label: string }[] = [
+const FIELDS: {
+  key: "name" | "contact" | "service" | "preferred_time";
+  label: string;
+}[] = [
   { key: "name", label: "Name" },
   { key: "contact", label: "Phone or email" },
   { key: "service", label: "Service" },
@@ -22,24 +25,37 @@ export function ConfirmCard({
   card,
   onChange,
   onSubmit,
+  consentGiven = false,
 }: {
   card: CardState;
   onChange: (next: CardState) => void;
   onSubmit: () => void;
+  /** Consent was already given (in the chat or an earlier card): no tick to show. */
+  consentGiven?: boolean;
 }) {
   if (card.status === "sent") {
     return (
-      <div data-confirm-card className="mt-4 rounded-2xl border border-fjord/40 bg-porcelain p-4 text-sm">
-        <p className="font-semibold text-fjord">✓ Request sent to the front desk</p>
+      <div
+        data-confirm-card
+        className="mt-4 rounded-2xl border border-fjord/40 bg-porcelain p-4 text-sm"
+      >
+        <p className="font-semibold text-fjord">
+          ✓ Request sent to the front desk
+        </p>
         <p className="mt-1 text-ink-soft">
-          {card.details.name}, {card.details.service}. The front desk will confirm within one working day.
+          {card.details.name}, {card.details.service}. The front desk will
+          confirm within one working day.
         </p>
       </div>
     );
   }
 
   const set = (key: keyof CardDetails, value: string) =>
-    onChange({ ...card, error: undefined, details: { ...card.details, [key]: value } });
+    onChange({
+      ...card,
+      error: undefined,
+      details: { ...card.details, [key]: value },
+    });
   const sending = card.status === "sending";
 
   return (
@@ -52,7 +68,9 @@ export function ConfirmCard({
       }}
     >
       <p className="font-semibold">Check your request</p>
-      <p className="mt-0.5 text-ink-soft">Fix anything we misheard, or tell the assistant.</p>
+      <p className="mt-0.5 text-ink-soft">
+        Fix anything we misheard, or tell the assistant.
+      </p>
       <div className="mt-3 grid gap-2">
         {FIELDS.map(({ key, label }) => (
           <label key={key} className="grid gap-0.5">
@@ -67,22 +85,26 @@ export function ConfirmCard({
           </label>
         ))}
       </div>
-      <label className="mt-3 flex items-start gap-2">
-        <input
-          type="checkbox"
-          checked={card.consent}
-          onChange={(e) => onChange({ ...card, error: undefined, consent: e.target.checked })}
-          disabled={sending}
-          className="mt-1 size-4 accent-fjord"
-        />
-        <span>
-          {CONSENT_COPY} (
-          <Link href="/privacy" className="underline" target="_blank">
-            privacy note
-          </Link>
-          ).
-        </span>
-      </label>
+      {!consentGiven && (
+        <label className="mt-3 flex items-start gap-2">
+          <input
+            type="checkbox"
+            checked={card.consent}
+            onChange={(e) =>
+              onChange({ ...card, error: undefined, consent: e.target.checked })
+            }
+            disabled={sending}
+            className="mt-1 size-4 accent-fjord"
+          />
+          <span>
+            {CONSENT_COPY} (
+            <Link href="/privacy" className="underline" target="_blank">
+              privacy note
+            </Link>
+            ).
+          </span>
+        </label>
+      )}
       {card.error && (
         <p role="alert" className="mt-2 text-hot">
           {card.error}

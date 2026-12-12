@@ -223,8 +223,9 @@ export function useVoiceCall() {
   }
 
   /** "Confirm and send" on the card: save the checked details, then tell the assistant if still on the call. */
-  async function confirmCard() {
-    if (!card) return;
+  /** Resolves true once the request is saved. */
+  async function confirmCard(): Promise<boolean> {
+    if (!card) return false;
     setCard({ ...card, status: "sending", error: undefined });
     try {
       const res = await fetch("/api/voice/confirm", {
@@ -248,7 +249,7 @@ export function useVoiceCall() {
                 ? data.error
                 : "Could not send. Please try again.";
         setCard({ ...card, status: "editing", error });
-        return;
+        return false;
       }
       setCard({ ...card, status: "sent" });
       const s = stateRef.current;
@@ -263,12 +264,14 @@ export function useVoiceCall() {
           triggerResponseEnabled: true,
         });
       }
+      return true;
     } catch {
       setCard({
         ...card,
         status: "editing",
         error: "Could not send. Please try again.",
       });
+      return false;
     }
   }
 
