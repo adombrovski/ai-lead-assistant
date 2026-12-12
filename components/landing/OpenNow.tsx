@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { CLINIC, DAY_NAMES, HOURS } from "@/lib/clinic";
 
 const START = 7;
@@ -35,14 +35,19 @@ function statusLine(day: number, hour: number): { open: boolean; text: string } 
   return { open: false, text: "Closed now" };
 }
 
-export function OpenNow() {
-  const [now, setNow] = useState<{ day: number; hour: number } | null>(null);
+function subscribe(onChange: () => void) {
+  const id = setInterval(onChange, 30_000);
+  return () => clearInterval(id);
+}
+// Snapshot is a stable string per minute so React can compare it.
+const snapshot = () => {
+  const { day, hour } = berlinNow();
+  return `${day}|${Math.floor(hour * 60)}`;
+};
 
-  useEffect(() => {
-    setNow(berlinNow());
-    const id = setInterval(() => setNow(berlinNow()), 60_000);
-    return () => clearInterval(id);
-  }, []);
+export function OpenNow() {
+  const key = useSyncExternalStore(subscribe, snapshot, () => null);
+  const now = key ? { day: Number(key.split("|")[0]), hour: Number(key.split("|")[1]) / 60 } : null;
 
   const status = now ? statusLine(now.day, now.hour) : null;
 

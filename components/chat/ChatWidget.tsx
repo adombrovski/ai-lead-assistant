@@ -18,22 +18,13 @@ export function ChatWidget() {
   const [input, setInput] = useState("");
   const [consent, setConsent] = useState(false);
   const [deleteState, setDeleteState] = useState<"idle" | "confirm" | "done" | "error">("idle");
-  const consentRef = useRef(false);
-  const sessionRef = useRef<string>("");
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  consentRef.current = consent;
-
-  const { messages, sendMessage, status, error } = useChat({
-    transport: new DefaultChatTransport({
-      api: "/api/chat",
-      body: () => ({ sessionId: sessionRef.current, consent: consentRef.current }),
-    }),
-  });
+  const [transport] = useState(() => new DefaultChatTransport({ api: "/api/chat" }));
+  const { messages, sendMessage, status, error } = useChat({ transport });
 
   useEffect(() => {
-    sessionRef.current = getSessionId();
     const onOpen = () => setOpen(true);
     window.addEventListener(OPEN_CHAT_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_CHAT_EVENT, onOpen);
@@ -55,7 +46,8 @@ export function ChatWidget() {
   function send(text: string) {
     const value = text.trim();
     if (!value || busy || value.length > MAX_CHARS) return;
-    sendMessage({ text: value });
+    // Consent and session are sent with each request, so ticking the box applies to the very next message.
+    sendMessage({ text: value }, { body: { sessionId: getSessionId(), consent } });
     setInput("");
   }
 
@@ -64,7 +56,7 @@ export function ChatWidget() {
       const res = await fetch("/api/delete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session_id: sessionRef.current }),
+        body: JSON.stringify({ session_id: getSessionId() }),
       });
       setDeleteState(res.ok ? "done" : "error");
     } catch {

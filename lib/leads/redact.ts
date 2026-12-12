@@ -51,6 +51,7 @@ export function redactText(text: string, name?: string | null): string {
 }
 
 export function viewLead(row: LeadRow, viewerSessionId: string | null): LeadView {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { session_id, consent: _consent, vapi_call_id: _callId, ...rest } = row;
   if (viewerSessionId && viewerSessionId === session_id) {
     return { ...rest, isMine: true };
