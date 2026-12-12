@@ -109,3 +109,37 @@ describe("viewLead", () => {
     expect(view.contact).toBeNull();
   });
 });
+
+describe("review fixes: redaction", () => {
+  test("non-Latin names are redacted", () => {
+    const out = redactText("Меня зовут Анна Петрова, запишите Анну", "Анна Петрова");
+    expect(out).not.toContain("Анна");
+    expect(out).not.toContain("Петрова");
+    expect(out).toContain("А. П.");
+  });
+
+  test("names starting with an accented letter are redacted", () => {
+    expect(redactText("Hi, Émile here", "Émile Durand")).not.toContain("Émile");
+  });
+
+  test("a name inside a longer word is left alone", () => {
+    expect(redactText("Annabel called", "Anna Smith")).toBe("Annabel called");
+  });
+
+  test("spoken phone numbers are redacted", () => {
+    const out = redactText("Daniel, plus four nine one five one, zero zero zero zero, zero zero four two.");
+    expect(out).toContain("[phone]");
+    expect(out).not.toMatch(/zero zero four two/);
+  });
+
+  test("short spoken numbers stay", () => {
+    expect(redactText("I need two fillings and one crown")).toBe("I need two fillings and one crown");
+  });
+
+  test("spoken emails are redacted", () => {
+    const out = redactText("it's john dot smith at gmail dot com thanks");
+    expect(out).toContain("[email]");
+    expect(out).not.toContain("gmail");
+    expect(out).not.toContain("smith");
+  });
+});

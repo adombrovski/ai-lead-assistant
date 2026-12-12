@@ -2,6 +2,9 @@ import type { TranscriptMessage } from "@/lib/leads/types";
 
 export const MAX_MESSAGE_CHARS = 1000;
 export const MAX_HISTORY = 20;
+export const MAX_MESSAGES = 40;
+export const MAX_ASSISTANT_CHARS = 4000;
+const ALLOWED_PARTS = new Set(["text", "step-start", "reasoning", "tool-save_lead"]);
 
 type Part = { type?: string; text?: string };
 type LooseMessage = { role?: string; parts?: Part[] };
@@ -28,8 +31,15 @@ export function lastUserText(messages: LooseMessage[]): string {
 /** Returns an error message for an unacceptable request, or null if fine. */
 export function checkMessages(messages: unknown): string | null {
   if (!Array.isArray(messages) || messages.length === 0) return "messages must be a non-empty array";
+  if (messages.length > MAX_MESSAGES) return `conversations are limited to ${MAX_MESSAGES} messages`;
   for (const m of messages as LooseMessage[]) {
     if (m?.role !== "user" && m?.role !== "assistant") return "unsupported message role";
+    if (!Array.isArray(m.parts) || m.parts.some((p) => !ALLOWED_PARTS.has(String(p?.type)))) {
+      return "unsupported message part";
+    }
+    if (m.role === "assistant" && textOf(m).length > MAX_ASSISTANT_CHARS) {
+      return `assistant messages are limited to ${MAX_ASSISTANT_CHARS} characters`;
+    }
     if (m.role === "user" && textOf(m).length > MAX_MESSAGE_CHARS) {
       return `messages are limited to ${MAX_MESSAGE_CHARS} characters`;
     }

@@ -60,3 +60,26 @@ describe("checkMessages", () => {
 test("checkMessages rejects a request whose last message is from the assistant", () => {
   expect(checkMessages([msg("user", "Hi"), msg("assistant", "Hello")])).toMatch(/empty/i);
 });
+
+describe("review fixes: history limits", () => {
+  test("rejects over-long assistant messages", () => {
+    expect(checkMessages([msg("assistant", "x".repeat(4001)), msg("user", "hi")])).toMatch(/4000/);
+  });
+  test("rejects file parts", () => {
+    const withFile = { id: "f", role: "user", parts: [{ type: "file", url: "https://evil.example/a.pdf", mediaType: "application/pdf" }, { type: "text", text: "hi" }] };
+    expect(checkMessages([withFile])).toMatch(/part/);
+  });
+  test("allows tool-save_lead and step-start parts", () => {
+    const a = { id: "a", role: "assistant", parts: [{ type: "step-start" }, { type: "tool-save_lead", state: "output-available" }, { type: "text", text: "ok" }] };
+    expect(checkMessages([msg("user", "hi"), a, msg("user", "thanks")])).toBeNull();
+  });
+  test("rejects other tool parts", () => {
+    const a = { id: "a", role: "assistant", parts: [{ type: "tool-delete_everything" }] };
+    expect(checkMessages([a, msg("user", "hi")])).toMatch(/part/);
+  });
+  test("rejects more than 40 messages", () => {
+    const many = Array.from({ length: 41 }, (_, i) => msg(i % 2 ? "assistant" : "user", "x"));
+    many[40] = msg("user", "last");
+    expect(checkMessages(many)).toMatch(/40/);
+  });
+});
