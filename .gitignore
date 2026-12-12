@@ -43,3 +43,6 @@ next-env.d.ts
 
 # plan execution scratch
 .superpowers/
+
+# local tooling
+.claude/
