@@ -143,3 +143,20 @@ describe("review fixes: redaction", () => {
     expect(out).not.toContain("smith");
   });
 });
+
+describe("redactText keeps dates", () => {
+  test.each([
+    "Preferred: 2026-12-15 at 10:30",
+    "Any time on 14.12.2026 10:30",
+    "Works for me: 15/12/2026, morning",
+    "Between 1.3.2027 and 5.3.2027",
+  ])("%s", (text) => expect(redactText(text)).toBe(text));
+
+  test("a phone next to a date is still hidden", () => {
+    expect(redactText("On 14.12.2026 call +49 151 23456789")).toBe("On 14.12.2026 call [phone]");
+  });
+
+  test("a phone that only looks date-like (impossible month) is hidden", () => {
+    expect(redactText("call 0151-34-123456")).toBe("call [phone]");
+  });
+});

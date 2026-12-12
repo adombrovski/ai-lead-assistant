@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { isEmail, isPhone, validateSaveLead } from "@/lib/leads/validate";
+import { redactText } from "@/lib/leads/redact";
 
 const valid = {
   name: "Jane Doe",
@@ -82,5 +83,17 @@ describe("contact helpers", () => {
     expect(isPhone("123456")).toBe(false);
     expect(isPhone("1234567890123456")).toBe(false);
     expect(isPhone("call 0170 123")).toBe(false);
+  });
+});
+
+describe("one phone rule for saving and for hiding", () => {
+  const accepted = ["+49 170 1234567", "030/1234567", "+49 (0)30 / 123 45 67", "0151-234 56 78", "030.123.4567"];
+  const rejected = ["123456", "1234567890123456", "call 0170 123", "12+34567890", "------"];
+
+  test.each(accepted)("accepts %s", (v) => expect(isPhone(v)).toBe(true));
+  test.each(rejected)("rejects %s", (v) => expect(isPhone(v)).toBe(false));
+
+  test.each(accepted)("a number accepted as a contact is hidden in text: %s", (v) => {
+    expect(redactText(`reach me at ${v} please`)).toBe("reach me at [phone] please");
   });
 });

@@ -64,29 +64,30 @@ export async function saveLead(
   const saved = await deps.upsert(row);
 
   let score: LeadScore | null = null;
-  let followupDraft: string | null = null;
   try {
     score = await deps.score(input);
   } catch (err) {
     console.error("Lead scoring failed", err);
   }
-  if (score?.label === "hot") {
-    try {
-      followupDraft = await deps.followup(input);
-    } catch (err) {
-      console.error("Follow-up draft failed", err);
-    }
-  }
 
-  try {
-    await deps.update(saved.id, {
-      score: score?.score ?? null,
-      label: score?.label ?? null,
-      reason: score?.reason ?? null,
-      followup_draft: followupDraft,
-    });
-  } catch (err) {
-    console.error("Storing lead score failed", err);
+  // A failed (re-)score changes nothing: an updated request keeps its previous score and draft.
+  if (score) {
+    const patch: Partial<LeadRow> = { score: score.score, label: score.label, reason: score.reason };
+    if (score.label === "hot") {
+      try {
+        patch.followup_draft = await deps.followup(input);
+      } catch (err) {
+        // Keep the previous draft rather than wiping it.
+        console.error("Follow-up draft failed", err);
+      }
+    } else {
+      patch.followup_draft = null; // Drafts are only for hot requests.
+    }
+    try {
+      await deps.update(saved.id, patch);
+    } catch (err) {
+      console.error("Storing lead score failed", err);
+    }
   }
 
   await deps.notify(saved.id).catch((err) => console.error("Lead notify failed", err));

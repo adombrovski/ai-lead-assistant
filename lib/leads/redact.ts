@@ -1,9 +1,17 @@
 import { isEmail } from "@/lib/leads/validate";
+import { digitCount, MIN_PHONE_DIGITS, PHONE_IN_TEXT_RE } from "@/lib/leads/phone";
 import type { LeadRow, LeadView } from "@/lib/leads/types";
 
 const EMAIL_IN_TEXT_RE = /[^\s@<>()[\]"',;:]+@[^\s@<>()[\]"',;:]+\.[a-z]{2,}/gi;
-// A run of digits and phone separators starting and ending with a digit; checked for ≥ 7 digits.
-const PHONE_IN_TEXT_RE = /\+?\(?\d[\d\s\-().\/]{4,}\d/g;
+// Calendar dates with a real month and day (2026-12-15, 14.12.2026, 15/12/2026). They have
+// phone-like digit runs, so they are set aside before phones are hidden, then put back.
+const DAY = String.raw`(?:0?[1-9]|[12]\d|3[01])`;
+const MONTH = String.raw`(?:0?[1-9]|1[0-2])`;
+const YEAR = String.raw`(?:19|20)\d{2}`;
+const DATE_RE = new RegExp(
+  String.raw`(?<![\d+])(?:${YEAR}-${MONTH}-${DAY}|${DAY}([./])${MONTH}\1${YEAR})(?!\d)`,
+  "g",
+);
 // Speech-to-text forms: "john dot smith at gmail dot com", "zero one seven zero …" (7+ spoken digits).
 const SPOKEN_EMAIL_RE = /[\p{L}\p{N}._-]+(?:\s+dot\s+[\p{L}\p{N}_-]+)*\s+at\s+[\p{L}\p{N}-]+(?:\s+dot\s+[\p{L}\p{N}-]+)+/giu;
 const SPOKEN_DIGIT = "(?:plus|zero|oh|one|two|three|four|five|six|seven|eight|nine|double|triple)";
@@ -39,12 +47,21 @@ export function maskContact(contact: string): string {
   return maskDigits(value, 2);
 }
 
+/** Hides phone numbers (7+ digits). Dates are swapped for digit-free markers first, then restored. */
+function hidePhonesKeepingDates(text: string): string {
+  const dates: string[] = [];
+  const marked = text.replace(DATE_RE, (date) => `\uE000${String.fromCharCode(0xe100 + dates.push(date) - 1)}\uE001`);
+  return marked
+    .replace(PHONE_IN_TEXT_RE, (match) => (digitCount(match) >= MIN_PHONE_DIGITS ? "[phone]" : match))
+    .replace(/\uE000(.)\uE001/g, (_, ch: string) => dates[ch.charCodeAt(0) - 0xe100]);
+}
+
 export function redactText(text: string, name?: string | null): string {
   let out = text
     .replace(EMAIL_IN_TEXT_RE, "[email]")
     .replace(SPOKEN_EMAIL_RE, "[email]")
-    .replace(SPOKEN_PHONE_RE, "[phone]")
-    .replace(PHONE_IN_TEXT_RE, (match) => (match.replace(/\D/g, "").length >= 7 ? "[phone]" : match));
+    .replace(SPOKEN_PHONE_RE, "[phone]");
+  out = hidePhonesKeepingDates(out);
 
   if (name && name.trim()) {
     const replacement = initials(name);

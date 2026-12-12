@@ -72,11 +72,20 @@ describe("saveLead", () => {
     expect(deps.notify).toHaveBeenCalledWith("lead-1");
   });
 
+  test("a failed re-score keeps the previous score, reason and draft", async () => {
+    const { deps, upserted } = makeDeps({ score: vi.fn(async () => Promise.reject(new Error("OpenAI down"))) });
+    await saveLead(input, ctx, deps);
+    expect(deps.update).not.toHaveBeenCalled();
+    for (const key of ["score", "label", "reason", "followup_draft"]) expect(upserted[0]).not.toHaveProperty(key);
+  });
+
   test("follow-up failure keeps the score", async () => {
     const { deps, updated } = makeDeps({ followup: vi.fn(async () => Promise.reject(new Error("timeout"))) });
     const result = await saveLead(input, ctx, deps);
     expect(result.label).toBe("hot");
-    expect(updated.at(-1)).toMatchObject({ score: 82, label: "hot", followup_draft: null });
+    expect(updated.at(-1)).toMatchObject({ score: 82, label: "hot" });
+    // The previous draft stays rather than being wiped by a failed retry.
+    expect(updated.at(-1)).not.toHaveProperty("followup_draft");
   });
 
   test("passes the Vapi call id for voice leads", async () => {

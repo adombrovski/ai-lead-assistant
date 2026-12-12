@@ -1,17 +1,12 @@
 import { z } from "zod";
+import { isPhone } from "@/lib/leads/phone";
+
+export { isPhone };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const PHONE_CHARS_RE = /^\+?[\d\s\-().]+$/;
 
 export function isEmail(value: string): boolean {
   return EMAIL_RE.test(value.trim());
-}
-
-export function isPhone(value: string): boolean {
-  const v = value.trim();
-  if (!PHONE_CHARS_RE.test(v)) return false;
-  const digits = v.replace(/\D/g, "");
-  return digits.length >= 7 && digits.length <= 15;
 }
 
 const optionalText = (max: number) =>
