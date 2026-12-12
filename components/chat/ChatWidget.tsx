@@ -381,7 +381,7 @@ export function ChatWidget() {
               />
             </div>
           ) : (
-            <div className={`space-y-2 border-t border-mist px-5 pb-3 ${consentGiven ? "pt-5" : "pt-3"}`}>
+            <div className={`space-y-2 border-t border-mist px-5 ${consentGiven ? "py-5" : "pt-3 pb-4"}`}>
               {!consentGiven && (
                 <label
                   className={`flex items-start gap-2 text-sm ${askedForConsent && !consent ? "rounded-lg bg-amber/20 p-2" : ""}`}
@@ -426,12 +426,12 @@ export function ChatWidget() {
                     }
                   }}
                   placeholder="Type your question…"
-                  className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-mist bg-porcelain px-4 py-2.5 outline-none focus:border-fjord"
+                  className="block max-h-32 min-h-12 flex-1 resize-none rounded-2xl border border-mist bg-porcelain px-4 py-2.5 leading-[26px] outline-none focus:border-fjord"
                 />
                 <button
                   type="submit"
                   disabled={busy || !input.trim()}
-                  className="h-11 rounded-2xl bg-amber px-4 font-semibold text-ink transition hover:bg-amber-deep hover:text-paper disabled:opacity-40"
+                  className="h-12 shrink-0 rounded-2xl bg-amber px-5 font-semibold text-ink transition hover:bg-amber-deep hover:text-paper disabled:opacity-40"
                 >
                   Send
                 </button>
