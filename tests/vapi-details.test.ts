@@ -53,6 +53,7 @@ describe("showDetailsResult", () => {
     expect(r.shown).toBe(true);
     expect(r.error).toBe("invalid_input");
     expect(r.issues.join(" ")).toMatch(/contact/i);
+    expect(r.next).toMatch(/type it into the card/i);
   });
 });
 
@@ -100,5 +101,6 @@ describe("voice confirmation card wiring", () => {
     expect(p).toContain("show_details");
     expect(p).toMatch(/before calling save_lead/i);
     expect(p).toContain("Confirm and send");
+    expect(p).toMatch(/stop asking/i);
   });
 });

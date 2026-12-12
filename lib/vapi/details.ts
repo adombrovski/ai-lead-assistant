@@ -48,7 +48,7 @@ export function showDetailsResult(args: Record<string, unknown>): string {
       saved: false,
       error: check.error,
       issues: check.issues ?? [],
-      next: "Some details look wrong. Ask the caller to correct them, then call show_details again.",
+      next: "Some details look wrong. Tell the caller which one, and ask them to repeat it once. If it is still wrong after that, stop asking: ask them to type it into the card on screen and press Confirm and send.",
     });
   }
   return JSON.stringify({

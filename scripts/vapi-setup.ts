@@ -32,7 +32,7 @@ async function main() {
       messages: [{ role: "system", content: buildSystemPrompt({ channel: "voice" }) }],
       tools: VAPI_TOOLS,
     },
-    transcriber: { provider: "deepgram", model: "nova-3", language: "en" },
+    transcriber: { provider: "deepgram", model: "nova-3", language: "en", numerals: true, smartFormat: true },
     voice: { provider: "vapi", voiceId: "Elliot" },
     server: { url: `${baseUrl}/api/vapi`, headers: { "x-vapi-secret": secret } },
     serverMessages: ["tool-calls", "end-of-call-report"],
