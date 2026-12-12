@@ -29,6 +29,7 @@ import {
 } from "@/lib/consent";
 import { buildTimeline } from "@/lib/voice/timeline";
 import {
+  canOfferDelete,
   nextDeleteState,
   type DeleteEvent,
   type DeleteState,
@@ -77,7 +78,13 @@ export function ChatWidget() {
     () => new DefaultChatTransport({ api: apiUrl("/api/chat") }),
   );
   const { messages, sendMessage, status, error } = useChat({ transport });
-  const voice = useVoiceCall();
+  // A request saved by voice with spoken consent counts as consent given here too.
+  const voice = useVoiceCall({
+    onLeadSaved: () => {
+      giveConsent();
+      emitWidgetEvent(window, "lead-saved", { source: "voice" });
+    },
+  });
   const { card, setCard } = voice;
   useEffect(() => {
     if (card && card.status === "editing" && card.consent !== consent)
@@ -506,15 +513,16 @@ export function ChatWidget() {
                   <span>
                     {input.length}/{MAX_CHARS}
                   </span>
-                  {deleteState === "idle" && (
-                    <button
-                      type="button"
-                      onClick={() => deleteStep("ask")}
-                      className="underline"
-                    >
-                      Delete my data
-                    </button>
-                  )}
+                  {deleteState === "idle" &&
+                    canOfferDelete(consentGiven, deleteState) && (
+                      <button
+                        type="button"
+                        onClick={() => deleteStep("ask")}
+                        className="underline"
+                      >
+                        Delete my data
+                      </button>
+                    )}
                   {deleteState === "confirm" && (
                     <span className="flex gap-3">
                       <span>Delete your saved requests?</span>

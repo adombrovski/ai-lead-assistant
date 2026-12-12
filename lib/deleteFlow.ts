@@ -29,3 +29,14 @@ export function nextDeleteState(
       return event === "activity" || event === "timeout" ? "idle" : state;
   }
 }
+
+/**
+ * Data is stored only with consent, so before consent there is nothing to
+ * delete. A delete in progress or just finished stays visible either way.
+ */
+export function canOfferDelete(
+  consentGiven: boolean,
+  state: DeleteState,
+): boolean {
+  return consentGiven || state !== "idle";
+}

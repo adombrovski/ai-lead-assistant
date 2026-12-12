@@ -1,5 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { nextDeleteState, type DeleteState } from "@/lib/deleteFlow";
+import {
+  canOfferDelete,
+  nextDeleteState,
+  type DeleteState,
+} from "@/lib/deleteFlow";
 
 const run = (
   from: DeleteState,
@@ -30,5 +34,18 @@ describe("Delete my data", () => {
     expect(run("confirm", "activity")).toBe("confirm");
     expect(run("deleting", "activity")).toBe("deleting");
     expect(run("deleting", "ask")).toBe("deleting");
+  });
+
+  test("nothing to delete before consent was given, so no button", () => {
+    expect(canOfferDelete(false, "idle")).toBe(false);
+    expect(canOfferDelete(true, "idle")).toBe(true);
+  });
+
+  test("right after deleting (consent withdrawn) the result stays visible until it clears", () => {
+    expect(canOfferDelete(false, "done")).toBe(true);
+    expect(canOfferDelete(false, "error")).toBe(true);
+    expect(canOfferDelete(false, nextDeleteState("done", "timeout"))).toBe(
+      false,
+    );
   });
 });

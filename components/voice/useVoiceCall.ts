@@ -65,7 +65,14 @@ async function ensureMicrophone(): Promise<string | null> {
 }
 
 /** One voice call at a time, with its live transcript and the on-screen confirmation card. */
-export function useVoiceCall() {
+/** onLeadSaved: the assistant saved a request during the call (spoken consent, no card). */
+export function useVoiceCall({
+  onLeadSaved,
+}: { onLeadSaved?: () => void } = {}) {
+  const onLeadSavedRef = useRef(onLeadSaved);
+  useEffect(() => {
+    onLeadSavedRef.current = onLeadSaved;
+  });
   const [state, setStateRaw] = useState<CallState>("idle");
   const [notice, setNotice] = useState<string | null>(null);
   const [calls, setCalls] = useState<VoiceCall[]>([]);
@@ -190,8 +197,10 @@ export function useVoiceCall() {
               status: "editing",
             }));
           }
-          if (ev?.kind === "saved")
+          if (ev?.kind === "saved") {
             setCard((c) => (c ? { ...c, status: "sent" } : c));
+            onLeadSavedRef.current?.();
+          }
         }
         if (
           msg?.type === "transcript" &&
