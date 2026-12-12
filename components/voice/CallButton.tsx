@@ -91,6 +91,11 @@ export function CallButton({ compact = false }: { compact?: boolean }) {
       vapi.on("speech-end", () => setState("listening"));
       vapi.on("call-end", () => setState("ended"));
       vapi.on("error", (err) => {
+        // Vapi reports a normal server-side hang-up (e.g. silence timeout) as an "ejected" error.
+        if (err?.error?.error?.type === "ejected" || err?.errorMsg === "Meeting has ended") {
+          setState("ended");
+          return;
+        }
         console.error("Vapi error", err);
         setState("error");
         const name = err?.error?.name;
