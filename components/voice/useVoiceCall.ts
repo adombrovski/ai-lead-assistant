@@ -13,7 +13,9 @@ export type VoiceCall = { id: number; at: number; captions: Caption[] };
 
 const PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPI_PUBLIC_KEY;
 const ASSISTANT_ID = process.env.NEXT_PUBLIC_VAPI_ASSISTANT_ID;
-export const VOICE_CONFIGURED = Boolean(PUBLIC_KEY && ASSISTANT_ID);
+/** Local development only: a scripted call instead of Vapi (no mic, no network, no cost). */
+const MOCK = process.env.NEXT_PUBLIC_VAPI_MOCK === "1";
+export const VOICE_CONFIGURED = MOCK || Boolean(PUBLIC_KEY && ASSISTANT_ID);
 
 export const CALL_STATE_LABEL: Record<CallState, string> = {
   idle: "",
@@ -33,6 +35,10 @@ export function requestCall() {
 // A fresh Vapi client per call: reusing one across calls stacks its internal
 // listeners, so every caption arrives twice from the second call on.
 async function createVapi(): Promise<Vapi> {
+  if (MOCK) {
+    const { MockVapi } = await import("@/lib/voice/mockVapi");
+    return new MockVapi() as unknown as Vapi;
+  }
   const { default: VapiClient } = await import("@vapi-ai/web");
   return new VapiClient(PUBLIC_KEY!);
 }
@@ -108,7 +114,7 @@ export function useVoiceCall() {
         list.filter((c) => c.id !== id || c.captions.length > 0),
       );
 
-    const micProblem = await ensureMicrophone();
+    const micProblem = MOCK ? null : await ensureMicrophone();
     if (micProblem) {
       setState("idle");
       setNotice(micProblem);
@@ -117,11 +123,13 @@ export function useVoiceCall() {
     }
     try {
       const sessionId = getSessionId();
-      const gate = await fetch("/api/voice/start", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId }),
-      }).then((r) => r.json());
+      const gate = MOCK
+        ? { ok: true }
+        : await fetch("/api/voice/start", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sessionId }),
+          }).then((r) => r.json());
       if (!gate.ok) {
         setState("idle");
         setNotice(
