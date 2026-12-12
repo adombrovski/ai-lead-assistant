@@ -1,10 +1,139 @@
 "use client";
 
-// Placeholder until the Vapi integration (Task 9) lands.
+import type Vapi from "@vapi-ai/web";
+import { useEffect, useRef, useState } from "react";
+import { getSessionId } from "@/lib/session";
+
+type CallState = "idle" | "connecting" | "listening" | "speaking" | "ended" | "error";
+type Caption = { role: "user" | "assistant"; text: string };
+
+const PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPI_PUBLIC_KEY;
+const ASSISTANT_ID = process.env.NEXT_PUBLIC_VAPI_ASSISTANT_ID;
+
+// One Vapi client per page, shared by every CallButton.
+let vapiPromise: Promise<Vapi> | null = null;
+function getVapi(): Promise<Vapi> {
+  vapiPromise ??= import("@vapi-ai/web").then(({ default: VapiClient }) => new VapiClient(PUBLIC_KEY!));
+  return vapiPromise;
+}
+
+const STATE_LABEL: Record<CallState, string> = {
+  idle: "",
+  connecting: "Connecting…",
+  listening: "Listening",
+  speaking: "Assistant speaking",
+  ended: "Call ended",
+  error: "",
+};
+
 export function CallButton({ compact = false }: { compact?: boolean }) {
+  const [state, setState] = useState<CallState>("idle");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [captions, setCaptions] = useState<Caption[]>([]);
+  const vapiRef = useRef<Vapi | null>(null);
+  const active = state === "connecting" || state === "listening" || state === "speaking";
+
+  useEffect(() => () => void vapiRef.current?.stop(), []);
+
+  if (!PUBLIC_KEY || !ASSISTANT_ID) {
+    return compact ? null : (
+      <p className="text-sm text-ink-soft">Voice calls are not configured on this deployment.</p>
+    );
+  }
+
+  async function start() {
+    setNotice(null);
+    setCaptions([]);
+    setState("connecting");
+    try {
+      const sessionId = getSessionId();
+      const gate = await fetch("/api/voice/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId }),
+      }).then((r) => r.json());
+      if (!gate.ok) {
+        setState("idle");
+        setNotice(gate.message ?? gate.error ?? "Calls are unavailable right now.");
+        return;
+      }
+
+      const vapi = await getVapi();
+      vapiRef.current = vapi;
+      vapi.removeAllListeners();
+      vapi.on("call-start", () => setState("listening"));
+      vapi.on("speech-start", () => setState("speaking"));
+      vapi.on("speech-end", () => setState("listening"));
+      vapi.on("call-end", () => setState("ended"));
+      vapi.on("error", (err) => {
+        console.error("Vapi error", err);
+        setState("error");
+        setNotice("The call dropped. Check that your microphone is allowed and try again.");
+      });
+      vapi.on("message", (msg) => {
+        if (msg?.type === "transcript" && msg.transcriptType === "final" && typeof msg.transcript === "string") {
+          const role = msg.role === "user" ? "user" : "assistant";
+          setCaptions((c) => [...c.slice(-5), { role, text: msg.transcript }]);
+        }
+      });
+      await vapi.start(ASSISTANT_ID!, { metadata: { session_id: sessionId } });
+    } catch (err) {
+      console.error(err);
+      setState("error");
+      setNotice("The call could not start. Allow microphone access and try again.");
+    }
+  }
+
+  async function stop() {
+    await vapiRef.current?.stop();
+    setState("ended");
+  }
+
   return (
-    <button type="button" disabled className={compact ? "text-sm opacity-50" : "opacity-50"}>
-      Call the assistant
-    </button>
+    <div className={compact ? "shrink-0 text-right" : ""}>
+      <button
+        type="button"
+        onClick={active ? stop : start}
+        className={
+          compact
+            ? `rounded-full border px-3 py-1.5 text-sm font-medium ${active ? "border-hot text-hot" : "border-mist hover:border-fjord hover:text-fjord"}`
+            : `flex items-center gap-2 rounded-full border-2 px-6 py-3 font-semibold transition ${
+                active ? "border-hot text-hot" : "border-ink hover:bg-ink hover:text-porcelain"
+              }`
+        }
+      >
+        <svg aria-hidden viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" strokeLinejoin="round" />
+        </svg>
+        {active ? "End call" : compact ? "Call" : "Call the assistant"}
+      </button>
+      {!compact && <p className="mt-1.5 pl-1 text-xs text-ink-soft">Voice: English</p>}
+
+      <div aria-live="polite" className="sr-only">
+        {STATE_LABEL[state]}
+      </div>
+      {notice && (
+        <p role="alert" className={`mt-2 text-sm text-hot ${compact ? "max-w-48" : ""}`}>
+          {notice}
+        </p>
+      )}
+
+      {!compact && (active || captions.length > 0) && (
+        <div className="mt-4 max-w-md rounded-2xl border border-mist bg-paper p-4 text-sm">
+          <p className="flex items-center gap-2 font-semibold">
+            {active && <span aria-hidden className="size-2 animate-pulse rounded-full bg-hot" />}
+            {STATE_LABEL[state]}
+          </p>
+          <ul className="mt-2 space-y-1">
+            {captions.map((c, i) => (
+              <li key={i} className={c.role === "user" ? "text-ink" : "text-fjord"}>
+                <span className="font-medium">{c.role === "user" ? "You: " : "Assistant: "}</span>
+                {c.text}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }
