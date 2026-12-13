@@ -17,6 +17,7 @@ import { CallPill } from "@/components/voice/CallPill";
 import { MessageText } from "@/components/chat/MessageText";
 import { useKeyboardOpen } from "@/components/chat/useKeyboardOpen";
 import { panelAboveKeyboard } from "@/lib/chat/keyboard";
+import { lockPageScroll, PHONE_QUERY } from "@/lib/chat/pageLock";
 import {
   CALL_STATE_LABEL,
   START_CALL_EVENT,
@@ -81,6 +82,25 @@ export function ChatWidget() {
   const keyboard = useKeyboardOpen(panelRef, open);
   // While it is up, the panel fits the area visible above the keyboard.
   const keyboardBox = keyboard.open ? panelAboveKeyboard(keyboard) : null;
+  // On a phone the open chat covers the site, so the site behind it stays still.
+  useEffect(() => {
+    if (!open) return;
+    const phone = window.matchMedia(PHONE_QUERY);
+    let unlock: (() => void) | null = null;
+    const apply = () => {
+      if (phone.matches && !unlock) unlock = lockPageScroll(document);
+      else if (!phone.matches && unlock) {
+        unlock();
+        unlock = null;
+      }
+    };
+    apply();
+    phone.addEventListener("change", apply);
+    return () => {
+      phone.removeEventListener("change", apply);
+      unlock?.();
+    };
+  }, [open]);
 
   const [transport] = useState(
     () => new DefaultChatTransport({ api: apiUrl("/api/chat") }),
@@ -251,6 +271,11 @@ export function ChatWidget() {
       </button>
 
       {open && (
+        // Catches taps on the site behind the chat (phones only); the chat and its button sit above it.
+        <div aria-hidden className="fixed inset-0 z-30 touch-none sm:hidden" />
+      )}
+
+      {open && (
         <section
           ref={panelRef}
           id="nw-chat"
@@ -281,7 +306,7 @@ export function ChatWidget() {
 
           <div
             ref={listRef}
-            className="relative flex-1 space-y-3 overflow-y-auto px-5 py-4"
+            className="relative flex-1 space-y-3 overflow-y-auto overscroll-contain px-5 py-4"
             aria-live="polite"
           >
             {messages.length === 0 && voice.calls.length === 0 && (
