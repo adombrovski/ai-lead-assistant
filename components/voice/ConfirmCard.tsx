@@ -3,6 +3,7 @@
 import { apiUrl } from "@/lib/embed/apiBase";
 import { CONSENT_COPY } from "@/lib/consent";
 import type { CardDetails } from "@/lib/vapi/details";
+import { ContactField } from "@/components/voice/ContactField";
 
 export type CardState = {
   details: CardDetails;
@@ -72,18 +73,29 @@ export function ConfirmCard({
         Fix anything we misheard, or tell the assistant.
       </p>
       <div className="mt-3 grid gap-2">
-        {FIELDS.map(({ key, label }) => (
-          <label key={key} className="grid gap-0.5">
-            <span className="text-xs text-ink-soft">{label}</span>
-            <input
-              value={card.details[key]}
-              onChange={(e) => set(key, e.target.value)}
-              maxLength={80}
-              disabled={sending}
-              className="rounded-lg border border-mist bg-paper px-3 py-1.5 focus:border-fjord focus:outline-none"
-            />
-          </label>
-        ))}
+        {FIELDS.map(({ key, label }) =>
+          key === "contact" ? (
+            <div key={key} className="grid gap-0.5">
+              <span className="text-xs text-ink-soft">{label}</span>
+              <ContactField
+                value={card.details.contact}
+                onChange={(contact) => set("contact", contact)}
+                disabled={sending}
+              />
+            </div>
+          ) : (
+            <label key={key} className="grid gap-0.5">
+              <span className="text-xs text-ink-soft">{label}</span>
+              <input
+                value={card.details[key]}
+                onChange={(e) => set(key, e.target.value)}
+                maxLength={80}
+                disabled={sending}
+                className="rounded-lg border border-mist bg-paper px-3 py-1.5 focus:border-fjord focus:outline-none"
+              />
+            </label>
+          ),
+        )}
       </div>
       {!consentGiven && (
         <label className="mt-3 flex items-start gap-2">
