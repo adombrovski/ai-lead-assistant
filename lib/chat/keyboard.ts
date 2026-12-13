@@ -25,3 +25,16 @@ export function isTextEntry(target: EventTarget | null): boolean {
   if (el.tagName === "TEXTAREA") return true;
   return el.tagName === "INPUT" && !NO_KEYBOARD.has(el.type ?? "text");
 }
+
+export const PANEL_MARGIN_PX = 12;
+export const PANEL_MAX_PX = 640;
+
+/**
+ * Where the open chat goes while the keyboard is up: inside the visible area (on iPhone the
+ * keyboard covers the page without shrinking it, and may scroll it), just above the keyboard.
+ */
+export function panelAboveKeyboard({ visibleHeight, visibleTop }: { visibleHeight: number; visibleTop: number }) {
+  const height = Math.min(PANEL_MAX_PX, visibleHeight - 2 * PANEL_MARGIN_PX);
+  const top = visibleTop + visibleHeight - PANEL_MARGIN_PX - height;
+  return { top, height };
+}

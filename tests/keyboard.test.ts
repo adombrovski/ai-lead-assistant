@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { isKeyboardOpen, isTextEntry } from "@/lib/chat/keyboard";
+import { isKeyboardOpen, isTextEntry, panelAboveKeyboard } from "@/lib/chat/keyboard";
 
 describe("isKeyboardOpen", () => {
   test("typing on a phone: the visible height shrinks, so the keyboard is open", () => {
@@ -30,5 +30,19 @@ describe("isTextEntry", () => {
     expect(isTextEntry(el("BUTTON"))).toBe(false);
     expect(isTextEntry(el("INPUT", "checkbox"))).toBe(false);
     expect(isTextEntry(null)).toBe(false);
+  });
+});
+
+describe("panelAboveKeyboard: the open chat fits what is visible above the keyboard", () => {
+  test("fills the visible area with a margin", () => {
+    expect(panelAboveKeyboard({ visibleHeight: 400, visibleTop: 0 })).toEqual({ top: 12, height: 376 });
+  });
+
+  test("follows the visible area when the page is scrolled up by the keyboard (iPhone)", () => {
+    expect(panelAboveKeyboard({ visibleHeight: 400, visibleTop: 300 })).toEqual({ top: 312, height: 376 });
+  });
+
+  test("never taller than the normal panel; stays just above the keyboard", () => {
+    expect(panelAboveKeyboard({ visibleHeight: 900, visibleTop: 0 })).toEqual({ top: 248, height: 640 });
   });
 });

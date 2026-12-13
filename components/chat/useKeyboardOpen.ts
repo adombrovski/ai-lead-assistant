@@ -3,9 +3,15 @@
 import { useEffect, useState, type RefObject } from "react";
 import { isKeyboardOpen, isTextEntry } from "@/lib/chat/keyboard";
 
-/** True while the visitor types in the panel with an on-screen keyboard open (phones only). */
-export function useKeyboardOpen(panel: RefObject<HTMLElement | null>, active: boolean): boolean {
-  const [open, setOpen] = useState(false);
+export type KeyboardState = { open: boolean; visibleHeight: number; visibleTop: number };
+const CLOSED: KeyboardState = { open: false, visibleHeight: 0, visibleTop: 0 };
+
+/**
+ * Whether the visitor types in the panel with an on-screen keyboard open (phones only), and the
+ * area still visible above it.
+ */
+export function useKeyboardOpen(panel: RefObject<HTMLElement | null>, active: boolean): KeyboardState {
+  const [state, setState] = useState<KeyboardState>(CLOSED);
 
   useEffect(() => {
     const el = panel.current;
@@ -19,7 +25,10 @@ export function useKeyboardOpen(panel: RefObject<HTMLElement | null>, active: bo
       return isTextEntry(focused) && el.contains(focused);
     };
     let before = height(); // full height, kept current while nobody types
-    const update = () => setOpen(isKeyboardOpen({ typing: typing(), heightBefore: before, heightNow: height() }));
+    const update = () => {
+      const open = isKeyboardOpen({ typing: typing(), heightBefore: before, heightNow: height() });
+      setState(open ? { open, visibleHeight: height(), visibleTop: vv?.offsetTop ?? 0 } : CLOSED);
+    };
 
     const onResize = () => {
       if (!typing()) before = height();
@@ -31,13 +40,15 @@ export function useKeyboardOpen(panel: RefObject<HTMLElement | null>, active: bo
     el.addEventListener("focusin", onFocusChange);
     el.addEventListener("focusout", onFocusChange);
     (vv ?? window).addEventListener("resize", onResize);
+    vv?.addEventListener("scroll", update); // iPhone scrolls the page under the keyboard
     return () => {
       el.removeEventListener("focusin", onFocusChange);
       el.removeEventListener("focusout", onFocusChange);
       (vv ?? window).removeEventListener("resize", onResize);
-      setOpen(false);
+      vv?.removeEventListener("scroll", update);
+      setState(CLOSED);
     };
   }, [panel, active]);
 
-  return active && open;
+  return active ? state : CLOSED;
 }

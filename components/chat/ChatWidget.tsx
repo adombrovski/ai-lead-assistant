@@ -16,6 +16,7 @@ import { ConfirmCard } from "@/components/voice/ConfirmCard";
 import { CallPill } from "@/components/voice/CallPill";
 import { MessageText } from "@/components/chat/MessageText";
 import { useKeyboardOpen } from "@/components/chat/useKeyboardOpen";
+import { panelAboveKeyboard } from "@/lib/chat/keyboard";
 import {
   CALL_STATE_LABEL,
   START_CALL_EVENT,
@@ -77,7 +78,9 @@ export function ChatWidget() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   // On a phone, "Close chat" steps aside while the keyboard is up; the panel takes its place.
-  const keyboardOpen = useKeyboardOpen(panelRef, open);
+  const keyboard = useKeyboardOpen(panelRef, open);
+  // While it is up, the panel fits the area visible above the keyboard.
+  const keyboardBox = keyboard.open ? panelAboveKeyboard(keyboard) : null;
 
   const [transport] = useState(
     () => new DefaultChatTransport({ api: apiUrl("/api/chat") }),
@@ -213,7 +216,7 @@ export function ChatWidget() {
     <>
       <button
         type="button"
-        hidden={keyboardOpen}
+        hidden={keyboard.open}
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls="nw-chat"
@@ -252,10 +255,9 @@ export function ChatWidget() {
           ref={panelRef}
           id="nw-chat"
           aria-label="Chat with the Northwind Dental assistant"
+          style={keyboardBox ?? undefined}
           className={`fixed right-5 z-40 flex w-[min(400px,calc(100vw-2.5rem))] ${
-            keyboardOpen
-              ? "bottom-5 h-[min(640px,calc(100dvh-2.5rem))]"
-              : "bottom-22 h-[min(640px,calc(100dvh-7rem))]"
+            keyboardBox ? "" : "bottom-22 h-[min(640px,calc(100dvh-7rem))]"
           } flex-col overflow-hidden rounded-3xl border border-mist bg-paper shadow-[0_32px_64px_-24px_rgba(23,42,58,0.45)]`}
         >
           <header className="flex h-[67px] shrink-0 items-center justify-between gap-3 border-b border-mist px-5">
@@ -522,7 +524,8 @@ export function ChatWidget() {
                 </button>
               </form>
 
-              {
+              {/* Counter and "Delete my data" step aside while the keyboard is up. */}
+              {!keyboard.open && (
                 <div className="flex items-center justify-between text-xs text-ink-soft">
                   <span>
                     {input.length}/{MAX_CHARS}
@@ -575,7 +578,7 @@ export function ChatWidget() {
                     </span>
                   )}
                 </div>
-              }
+              )}
             </div>
           )}
         </section>
