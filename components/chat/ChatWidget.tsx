@@ -15,6 +15,7 @@ import { PhoneIcon } from "@/components/voice/CallButton";
 import { ConfirmCard } from "@/components/voice/ConfirmCard";
 import { CallPill } from "@/components/voice/CallPill";
 import { MessageText } from "@/components/chat/MessageText";
+import { useKeyboardOpen } from "@/components/chat/useKeyboardOpen";
 import {
   CALL_STATE_LABEL,
   START_CALL_EVENT,
@@ -74,6 +75,9 @@ export function ChatWidget() {
   }, [deleteState]);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  // On a phone, "Close chat" steps aside while the keyboard is up; the panel takes its place.
+  const keyboardOpen = useKeyboardOpen(panelRef, open);
 
   const [transport] = useState(
     () => new DefaultChatTransport({ api: apiUrl("/api/chat") }),
@@ -209,6 +213,7 @@ export function ChatWidget() {
     <>
       <button
         type="button"
+        hidden={keyboardOpen}
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls="nw-chat"
@@ -244,9 +249,14 @@ export function ChatWidget() {
 
       {open && (
         <section
+          ref={panelRef}
           id="nw-chat"
           aria-label="Chat with the Northwind Dental assistant"
-          className="fixed right-5 bottom-22 z-40 flex h-[min(640px,calc(100dvh-7rem))] w-[min(400px,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-3xl border border-mist bg-paper shadow-[0_32px_64px_-24px_rgba(23,42,58,0.45)]"
+          className={`fixed right-5 z-40 flex w-[min(400px,calc(100vw-2.5rem))] ${
+            keyboardOpen
+              ? "bottom-5 h-[min(640px,calc(100dvh-2.5rem))]"
+              : "bottom-22 h-[min(640px,calc(100dvh-7rem))]"
+          } flex-col overflow-hidden rounded-3xl border border-mist bg-paper shadow-[0_32px_64px_-24px_rgba(23,42,58,0.45)]`}
         >
           <header className="flex h-[67px] shrink-0 items-center justify-between gap-3 border-b border-mist px-5">
             <div>
