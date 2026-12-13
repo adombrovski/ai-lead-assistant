@@ -14,6 +14,7 @@ import { emitWidgetEvent } from "@/lib/embed/commands";
 import { PhoneIcon } from "@/components/voice/CallButton";
 import { ConfirmCard } from "@/components/voice/ConfirmCard";
 import { CallPill } from "@/components/voice/CallPill";
+import { MessageText } from "@/components/chat/MessageText";
 import {
   CALL_STATE_LABEL,
   START_CALL_EVENT,
@@ -392,7 +393,10 @@ export function ChatWidget() {
                                 : "rounded-bl-md bg-porcelain"
                             }`}
                           >
-                            {part.text}
+                            <MessageText
+                              text={part.text}
+                              onDark={m.role === "user"}
+                            />
                           </p>
                         );
                       }
