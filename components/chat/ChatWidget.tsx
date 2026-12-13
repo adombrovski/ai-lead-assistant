@@ -17,7 +17,7 @@ import { CallPill } from "@/components/voice/CallPill";
 import { MessageText } from "@/components/chat/MessageText";
 import { useKeyboardOpen } from "@/components/chat/useKeyboardOpen";
 import { panelAboveKeyboard } from "@/lib/chat/keyboard";
-import { lockPageScroll, PHONE_QUERY } from "@/lib/chat/pageLock";
+import { lockPageScroll, PHONE_QUERY, scrollsInside } from "@/lib/chat/pageLock";
 import {
   CALL_STATE_LABEL,
   START_CALL_EVENT,
@@ -87,8 +87,16 @@ export function ChatWidget() {
     if (!open) return;
     const phone = window.matchMedia(PHONE_QUERY);
     let unlock: (() => void) | null = null;
+    // A swipe on the chat that has nothing in it to scroll would move the page on iPhone.
+    const canScroll = (el: HTMLElement) =>
+      /auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1;
+    const panel = panelRef.current;
+    const onTouchMove = (e: TouchEvent) => {
+      if (unlock && panel && !scrollsInside(e.target as HTMLElement, panel, canScroll)) e.preventDefault();
+    };
+    panel?.addEventListener("touchmove", onTouchMove, { passive: false });
     const apply = () => {
-      if (phone.matches && !unlock) unlock = lockPageScroll(document);
+      if (phone.matches && !unlock) unlock = lockPageScroll(document, window);
       else if (!phone.matches && unlock) {
         unlock();
         unlock = null;
@@ -98,6 +106,7 @@ export function ChatWidget() {
     phone.addEventListener("change", apply);
     return () => {
       phone.removeEventListener("change", apply);
+      panel?.removeEventListener("touchmove", onTouchMove);
       unlock?.();
     };
   }, [open]);
