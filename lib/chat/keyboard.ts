@@ -38,3 +38,11 @@ export function panelAboveKeyboard({ visibleHeight, visibleTop }: { visibleHeigh
   const top = visibleTop + visibleHeight - PANEL_MARGIN_PX - height;
   return { top, height };
 }
+
+/**
+ * The visible height with no keyboard: the largest seen at this width. A keyboard only ever makes
+ * the visible area smaller, so a smaller reading never replaces it; turning the phone starts over.
+ */
+export function fullHeight({ known, knownWidth, height, width }: { known: number; knownWidth: number; height: number; width: number }) {
+  return width !== knownWidth ? height : Math.max(known, height);
+}

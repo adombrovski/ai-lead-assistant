@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { isKeyboardOpen, isTextEntry, panelAboveKeyboard } from "@/lib/chat/keyboard";
+import { fullHeight, isKeyboardOpen, isTextEntry, panelAboveKeyboard } from "@/lib/chat/keyboard";
 
 describe("isKeyboardOpen", () => {
   test("typing on a phone: the visible height shrinks, so the keyboard is open", () => {
@@ -44,5 +44,19 @@ describe("panelAboveKeyboard: the open chat fits what is visible above the keybo
 
   test("never taller than the normal panel; stays just above the keyboard", () => {
     expect(panelAboveKeyboard({ visibleHeight: 900, visibleTop: 0 })).toEqual({ top: 248, height: 640 });
+  });
+});
+
+describe("fullHeight: the screen height without a keyboard is never forgotten", () => {
+  test("a smaller height (keyboard up) never replaces the full one", () => {
+    expect(fullHeight({ known: 800, knownWidth: 390, height: 450, width: 390 })).toBe(800);
+  });
+
+  test("a taller height (browser bars hidden) becomes the new full height", () => {
+    expect(fullHeight({ known: 800, knownWidth: 390, height: 840, width: 390 })).toBe(840);
+  });
+
+  test("turning the phone starts over", () => {
+    expect(fullHeight({ known: 800, knownWidth: 390, height: 360, width: 844 })).toBe(360);
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type RefObject } from "react";
-import { isKeyboardOpen, isTextEntry } from "@/lib/chat/keyboard";
+import { fullHeight, isKeyboardOpen, isTextEntry } from "@/lib/chat/keyboard";
 
 export type KeyboardState = { open: boolean; visibleHeight: number; visibleTop: number };
 const CLOSED: KeyboardState = { open: false, visibleHeight: 0, visibleTop: 0 };
@@ -24,14 +24,17 @@ export function useKeyboardOpen(panel: RefObject<HTMLElement | null>, active: bo
       const focused = (el.getRootNode() as Document | ShadowRoot).activeElement;
       return isTextEntry(focused) && el.contains(focused);
     };
-    let before = height(); // full height, kept current while nobody types
+    const width = () => vv?.width ?? window.innerWidth;
+    let before = height(); // height with no keyboard (see fullHeight)
+    let beforeWidth = width();
     const update = () => {
       const open = isKeyboardOpen({ typing: typing(), heightBefore: before, heightNow: height() });
       setState(open ? { open, visibleHeight: height(), visibleTop: vv?.offsetTop ?? 0 } : CLOSED);
     };
 
     const onResize = () => {
-      if (!typing()) before = height();
+      before = fullHeight({ known: before, knownWidth: beforeWidth, height: height(), width: width() });
+      beforeWidth = width();
       update();
     };
     // After focus moves, look again once it has settled (moving between fields keeps the keyboard).
