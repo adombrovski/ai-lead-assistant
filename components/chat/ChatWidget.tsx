@@ -78,6 +78,7 @@ export function ChatWidget() {
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const panelRef = useRef<HTMLElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
   // On a phone, "Close chat" steps aside while the keyboard is up; the panel takes its place.
   const keyboard = useKeyboardOpen(panelRef, open);
   // While it is up, the panel fits the area visible above the keyboard.
@@ -95,6 +96,10 @@ export function ChatWidget() {
       if (unlock && panel && !scrollsInside(e.target as HTMLElement, panel, canScroll)) e.preventDefault();
     };
     panel?.addEventListener("touchmove", onTouchMove, { passive: false });
+    // A swipe on the site around the chat goes nowhere.
+    const backdrop = backdropRef.current;
+    const stop = (e: TouchEvent) => e.preventDefault();
+    backdrop?.addEventListener("touchmove", stop, { passive: false });
     const apply = () => {
       if (phone.matches && !unlock) unlock = lockPageScroll(document, window);
       else if (!phone.matches && unlock) {
@@ -107,6 +112,7 @@ export function ChatWidget() {
     return () => {
       phone.removeEventListener("change", apply);
       panel?.removeEventListener("touchmove", onTouchMove);
+      backdrop?.removeEventListener("touchmove", stop);
       unlock?.();
     };
   }, [open]);
@@ -281,7 +287,7 @@ export function ChatWidget() {
 
       {open && (
         // Catches taps on the site behind the chat (phones only); the chat and its button sit above it.
-        <div aria-hidden className="fixed inset-0 z-30 touch-none sm:hidden" />
+        <div ref={backdropRef} aria-hidden className="fixed inset-0 z-30 touch-none sm:hidden" />
       )}
 
       {open && (
