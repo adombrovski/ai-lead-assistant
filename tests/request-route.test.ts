@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-const saveLead = vi.fn(async () => ({ id: "lead-1", label: null }));
+const storeLead = vi.fn(async () => ({ id: "lead-1" }));
+const scoreStoredLead = vi.fn(async () => ({ id: "lead-1", label: null }));
 let capOk = true;
-vi.mock("@/lib/leads/save", () => ({ saveLead }));
+vi.mock("@/lib/leads/save", () => ({ storeLead, scoreStoredLead }));
+// Work scheduled to run after the reply is collected here and run by the test.
+const later: (() => unknown)[] = [];
+vi.mock("next/server", () => ({ after: (task: () => unknown) => later.push(task) }));
 vi.mock("@/lib/limits/daily-cap", () => ({
   consumeDaily: async () => capOk,
   LIMIT_MESSAGE: "Daily limit reached.",
@@ -28,6 +32,7 @@ const send = (extra: object = {}) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  later.length = 0;
   capOk = true;
 });
 
@@ -36,18 +41,26 @@ describe("the booking form sends a request straight to the front desk", () => {
     const res = await send();
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ saved: true });
-    expect(saveLead).toHaveBeenCalledOnce();
-    const [input, ctx] = saveLead.mock.calls[0] as unknown as [{ service: string; summary?: string }, object];
+    expect(storeLead).toHaveBeenCalledOnce();
+    const [input, ctx] = storeLead.mock.calls[0] as unknown as [{ service: string; summary?: string }, object];
     expect(input.service).toBe("In-office whitening");
     expect(input.summary).toMatch(/booking form/i);
     expect(ctx).toMatchObject({ source: "chat", sessionId: SID, keepTranscript: true });
+  });
+
+  test("the visitor gets the reply before the request is scored; scoring runs after it", async () => {
+    await send();
+    expect(scoreStoredLead).not.toHaveBeenCalled();
+    expect(later).toHaveLength(1);
+    await later[0]();
+    expect(scoreStoredLead).toHaveBeenCalledWith("lead-1", expect.objectContaining({ service: "In-office whitening" }));
   });
 
   test("without consent nothing is saved", async () => {
     const res = await send({ consent: false });
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe("consent_required");
-    expect(saveLead).not.toHaveBeenCalled();
+    expect(storeLead).not.toHaveBeenCalled();
   });
 
   test("a contact that is neither phone nor email is refused", async () => {
@@ -60,6 +73,6 @@ describe("the booking form sends a request straight to the front desk", () => {
     capOk = false;
     const res = await send();
     expect(res.status).toBe(429);
-    expect(saveLead).not.toHaveBeenCalled();
+    expect(storeLead).not.toHaveBeenCalled();
   });
 });

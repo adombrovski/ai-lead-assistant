@@ -46,7 +46,7 @@ export function ContactField({
             if (next.length > 1) emit(composeContact(next, national));
           }}
           disabled={disabled}
-          className="w-14 shrink-0 rounded-l-lg border-r border-mist bg-transparent py-1.5 pl-3 text-ink-soft tabular-nums focus:text-ink focus:outline-none"
+          className="w-14 shrink-0 rounded-l-lg border-r border-mist bg-transparent py-1.5 pl-3 text-ink-soft tabular-nums focus:text-ink focus:outline-none text-base sm:text-sm"
         />
       )}
       <input
@@ -59,7 +59,7 @@ export function ContactField({
         maxLength={80}
         disabled={disabled}
         placeholder={isEmail ? undefined : "170 1234567"}
-        className="min-w-0 flex-1 rounded-lg bg-transparent px-3 py-1.5 focus:outline-none"
+        className="min-w-0 flex-1 rounded-lg bg-transparent px-3 py-1.5 focus:outline-none text-base sm:text-sm"
       />
     </div>
   );

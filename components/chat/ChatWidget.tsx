@@ -12,7 +12,9 @@ import {
 } from "@/lib/session";
 import { emitWidgetEvent } from "@/lib/embed/commands";
 import { PhoneIcon } from "@/components/voice/CallButton";
-import { ConfirmCard } from "@/components/voice/ConfirmCard";
+import { ConfirmCard, type CardState } from "@/components/voice/ConfirmCard";
+import { bookingError, newBooking, showWelcome } from "@/lib/chat/booking";
+import { SERVICES } from "@/lib/clinic";
 import { CallPill } from "@/components/voice/CallPill";
 import { MessageText } from "@/components/chat/MessageText";
 import { useKeyboardOpen } from "@/components/chat/useKeyboardOpen";
@@ -47,6 +49,7 @@ const SUGGESTIONS = [
 ];
 
 type ToolOutput = { saved?: boolean; error?: string };
+const SERVICE_NAMES = SERVICES.map((s) => s.name);
 
 export function ChatWidget() {
   const [open, setOpen] = useState(false);
@@ -134,6 +137,43 @@ export function ChatWidget() {
       setCard({ ...card, consent });
   }, [card, consent, setCard]);
 
+  // The booking form opened from the welcome card; its tick is the chat's tick.
+  const [booking, setBooking] = useState<CardState | null>(null);
+  if (booking && booking.status === "editing" && booking.consent !== consent)
+    setBooking({ ...booking, consent });
+  const bookingRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (booking?.status === "editing") bookingRef.current?.scrollIntoView({ block: "nearest" });
+  }, [booking?.status]);
+
+  // While the form is open its own tick is the one to use; the chat's would be a second copy.
+  const formOpen = booking?.status === "editing" || booking?.status === "sending";
+  const hideChatTick = consentGiven || formOpen;
+
+  async function sendBooking() {
+    if (!booking) return;
+    const sending: CardState = { ...booking, status: "sending", error: undefined };
+    setBooking(sending);
+    try {
+      const res = await fetch(apiUrl("/api/request"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId: getSessionId(), consent: booking.consent, details: booking.details }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.saved) {
+        setBooking({ ...sending, status: "editing", error: bookingError(res.status, data) });
+        return;
+      }
+      setBooking({ ...sending, status: "sent" });
+      giveConsent();
+      deleteStep("activity");
+      emitWidgetEvent(window, "lead-saved", { source: "chat" });
+    } catch {
+      setBooking({ ...sending, status: "editing", error: bookingError(0, {}) });
+    }
+  }
+
   // Page buttons open the widget and start the call here, so chat and call share one interface.
   const startCallRef = useRef<() => void>(() => {});
   useEffect(() => {
@@ -219,7 +259,14 @@ export function ChatWidget() {
     // Consent and session are sent with each request, so ticking the box applies to the very next message.
     sendMessage(
       { text: value },
-      { body: { sessionId: getSessionId(), consent } },
+      {
+        body: {
+          sessionId: getSessionId(),
+          consent,
+          // The assistant hears about a request already sent through the form.
+          bookedService: booking?.status === "sent" ? booking.details.service : undefined,
+        },
+      },
     );
     if (consent) giveConsent();
     deleteStep("activity");
@@ -242,7 +289,10 @@ export function ChatWidget() {
       });
       deleteStep(res.ok ? "succeeded" : "failed");
       // Deleting the data also withdraws the consent tick.
-      if (res.ok) setConsent(false);
+      if (res.ok) {
+        setConsent(false);
+        setBooking(null);
+      }
     } catch {
       deleteStep("failed");
     }
@@ -325,13 +375,45 @@ export function ChatWidget() {
             className="relative flex-1 space-y-3 overflow-y-auto overscroll-contain px-5 py-4"
             aria-live="polite"
           >
-            {messages.length === 0 && voice.calls.length === 0 && (
-              <div className="space-y-3">
-                <p className="text-ink-soft">
-                  Hi! Ask about treatments, prices, hours or insurance — or tell
-                  me what you need and I&apos;ll pass your request to our front
-                  desk.
+            {showWelcome({ messages: messages.length, calls: voice.calls.length, booking: booking !== null }) && (
+              <div data-welcome-card className="rounded-2xl border border-mist bg-porcelain p-4">
+                <p className="font-semibold">Welcome to Northwind Dental</p>
+                <p className="mt-1 text-ink-soft">
+                  Ask about treatments, prices, hours or insurance, or book a
+                  visit straight away. The front desk confirms within one
+                  working day.
                 </p>
+                <button
+                  type="button"
+                  onClick={() => setBooking(newBooking(consent))}
+                  className="mt-3 rounded-full bg-amber px-5 py-2 font-semibold text-ink transition hover:bg-amber-deep"
+                >
+                  Make an appointment
+                </button>
+              </div>
+            )}
+
+            {booking && (
+              <div ref={bookingRef} className="[&>*]:mt-0">
+                <ConfirmCard
+                  card={booking}
+                  onChange={(next) => {
+                    if (next.consent !== consent) setConsent(next.consent);
+                    setBooking(next);
+                  }}
+                  onSubmit={sendBooking}
+                  consentGiven={consentGiven}
+                  title="Make an appointment"
+                  hint="Leave your details and the front desk will confirm your visit."
+                  submitLabel="Send request"
+                  services={SERVICE_NAMES}
+                  onCancel={() => setBooking(null)}
+                />
+              </div>
+            )}
+
+            {messages.length === 0 && voice.calls.length === 0 && !formOpen && (
+              <div className="space-y-3">
                 <div className="flex flex-wrap gap-2">
                   {SUGGESTIONS.map((s) => (
                     <button
@@ -503,9 +585,9 @@ export function ChatWidget() {
             </div>
           ) : (
             <div
-              className={`space-y-2 border-t border-mist px-5 ${consentGiven ? "py-5" : "pt-3 pb-4"}`}
+              className={`space-y-2 border-t border-mist px-5 ${hideChatTick ? "py-5" : "pt-3 pb-4"}`}
             >
-              {!consentGiven && (
+              {!hideChatTick && (
                 <label
                   className={`flex items-start gap-2 text-sm ${askedForConsent && !consent ? "rounded-lg bg-amber/20 p-2" : ""}`}
                 >

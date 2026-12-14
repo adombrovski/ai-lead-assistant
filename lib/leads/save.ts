@@ -42,11 +42,22 @@ const defaultDeps: SaveLeadDeps = {
   notify: broadcastLeadChange,
 };
 
+/** Stores the request and scores it; the reply waits for both. */
 export async function saveLead(
   input: SaveLeadInput,
   ctx: SaveLeadContext,
   deps: SaveLeadDeps = defaultDeps,
 ): Promise<{ id: string; label: ScoreLabel | null }> {
+  const saved = await storeLead(input, ctx, deps);
+  return scoreStoredLead(saved.id, input, deps);
+}
+
+/** Stores the request with no model call, so it can be confirmed at once. */
+export async function storeLead(
+  input: SaveLeadInput,
+  ctx: SaveLeadContext,
+  deps: Pick<SaveLeadDeps, "upsert"> = defaultDeps,
+): Promise<LeadRow> {
   const row: Partial<LeadRow> = {
     session_id: ctx.sessionId,
     source: ctx.source,
@@ -63,8 +74,15 @@ export async function saveLead(
   // Voice transcripts arrive later with the end-of-call report; don't wipe one that is already there.
   if (!ctx.keepTranscript && (ctx.source === "chat" || ctx.transcript.length > 0)) row.transcript = ctx.transcript;
 
-  const saved = await deps.upsert(row);
+  return deps.upsert(row);
+}
 
+/** Scores a stored request, drafts a reply for a hot one and tells the dashboard. */
+export async function scoreStoredLead(
+  id: string,
+  input: SaveLeadInput,
+  deps: Omit<SaveLeadDeps, "upsert"> = defaultDeps,
+): Promise<{ id: string; label: ScoreLabel | null }> {
   let score: LeadScore | null = null;
   try {
     score = await deps.score(input);
@@ -86,14 +104,14 @@ export async function saveLead(
       patch.followup_draft = null; // Drafts are only for hot requests.
     }
     try {
-      await deps.update(saved.id, patch);
+      await deps.update(id, patch);
     } catch (err) {
       console.error("Storing lead score failed", err);
     }
   }
 
-  await deps.notify(saved.id).catch((err) => console.error("Lead notify failed", err));
-  return { id: saved.id, label: score?.label ?? null };
+  await deps.notify(id).catch((err) => console.error("Lead notify failed", err));
+  return { id, label: score?.label ?? null };
 }
 
 /** Keeps a saved lead's transcript current. No-op when the session has no lead for this source. */

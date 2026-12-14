@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { saveLead, type SaveLeadDeps } from "@/lib/leads/save";
+import { saveLead, scoreStoredLead, storeLead, type SaveLeadDeps } from "@/lib/leads/save";
 import type { LeadRow } from "@/lib/leads/types";
 import type { SaveLeadInput } from "@/lib/leads/validate";
 
@@ -105,5 +105,27 @@ describe("saveLead", () => {
     const { deps, upserted } = makeDeps();
     await saveLead(input, { ...ctx, source: "voice", transcript: [], vapiCallId: "call-9" }, deps);
     expect("transcript" in upserted[0]).toBe(false);
+  });
+});
+
+describe("storing a request now and scoring it after the reply", () => {
+  beforeEach(() => vi.spyOn(console, "error").mockImplementation(() => {}));
+
+  test("storeLead stores the request without calling the model", async () => {
+    const { deps, upserted } = makeDeps();
+    const saved = await storeLead(input, { ...ctx, transcript: [], keepTranscript: true }, deps);
+    expect(saved.id).toBe("lead-1");
+    expect(upserted[0]).toMatchObject({ name: "Jane Doe", consent: true });
+    expect(deps.score).not.toHaveBeenCalled();
+    expect(deps.notify).not.toHaveBeenCalled();
+  });
+
+  test("scoreStoredLead scores the stored request, drafts a reply for a hot one and tells the dashboard", async () => {
+    const { deps, updated } = makeDeps();
+    const result = await scoreStoredLead("lead-7", input, deps);
+    expect(result).toEqual({ id: "lead-7", label: "hot" });
+    expect(updated[0]).toMatchObject({ score: 82, label: "hot", followup_draft: "Hi Jane, ..." });
+    expect(deps.update).toHaveBeenCalledWith("lead-7", expect.anything());
+    expect(deps.notify).toHaveBeenCalledWith("lead-7");
   });
 });
