@@ -42,11 +42,6 @@ import {
 } from "@/lib/deleteFlow";
 
 const MAX_CHARS = 1000;
-const SUGGESTIONS = [
-  "What are your opening hours?",
-  "How much is whitening?",
-  "I have a toothache",
-];
 
 type ToolOutput = { saved?: boolean; error?: string };
 const SERVICE_NAMES = SERVICES.map((s) => s.name);
@@ -409,23 +404,6 @@ export function ChatWidget() {
                   services={SERVICE_NAMES}
                   onCancel={() => setBooking(null)}
                 />
-              </div>
-            )}
-
-            {messages.length === 0 && voice.calls.length === 0 && !formOpen && (
-              <div className="space-y-3">
-                <div className="flex flex-wrap gap-2">
-                  {SUGGESTIONS.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => send(s)}
-                      className="rounded-full border border-mist px-3 py-1.5 text-sm hover:border-fjord hover:text-fjord"
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
               </div>
             )}
 
