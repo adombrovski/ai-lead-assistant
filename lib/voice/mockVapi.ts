@@ -18,6 +18,9 @@ const emptyCard = () => ({
   ],
 });
 
+/** How long start() takes, like the real client setting up the call room. */
+export const MOCK_START_MS = 1500;
+
 export class MockVapi {
   private handlers = new Map<string, Handler[]>();
   private timers: ReturnType<typeof setTimeout>[] = [];
@@ -42,6 +45,8 @@ export class MockVapi {
   }
 
   async start(): Promise<{ id: string }> {
+    // Like the real client: a stop() while the room is still being set up has nothing to stop.
+    await new Promise((resolve) => setTimeout(resolve, MOCK_START_MS));
     this.live = true;
     this.at(600, () => {
       this.emit("call-start");

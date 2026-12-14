@@ -84,7 +84,9 @@ export function useVoiceCall({
   const callIdRef = useRef<string | undefined>(undefined);
   const ticketRef = useRef<string | undefined>(undefined);
   const nextId = useRef(1);
+  // The call being started; "End call" clears it, and every step of start() checks it.
   const currentCallRef = useRef<number | null>(null);
+  const dropEmptyRef = useRef<() => void>(() => {});
 
   const setState = useCallback((s: CallState) => {
     stateRef.current = s;
@@ -136,8 +138,12 @@ export function useVoiceCall({
       setCalls((list) =>
         list.filter((c) => c.id !== id || c.captions.length > 0),
       );
+    dropEmptyRef.current = dropIfEmpty;
+    // "End call" pressed while this call was still connecting.
+    const cancelled = () => currentCallRef.current !== id;
 
     const micProblem = MOCK ? null : await ensureMicrophone();
+    if (cancelled()) return;
     if (micProblem) {
       setState("idle");
       setNotice(micProblem);
@@ -153,6 +159,7 @@ export function useVoiceCall({
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ sessionId }),
           }).then((r) => r.json());
+      if (cancelled()) return;
       if (!gate.ok) {
         setState("idle");
         setNotice(
@@ -169,8 +176,10 @@ export function useVoiceCall({
         await previous.stop().catch(() => {});
       }
       const vapi = await createVapi();
+      if (cancelled()) return;
       vapiRef.current = vapi;
       vapi.on("call-start", () => {
+        if (cancelled()) return;
         setStartedAt(Date.now());
         setState("listening");
       });
@@ -233,8 +242,16 @@ export function useVoiceCall({
       const call = await vapi.start(ASSISTANT_ID!, {
         metadata: { session_id: sessionId, ticket: gate.ticket },
       });
+      if (cancelled()) {
+        // The client ignores a stop while it is still setting up, so stop the call it just started.
+        vapi.removeAllListeners();
+        if (vapiRef.current === vapi) vapiRef.current = null;
+        await vapi.stop().catch(() => {});
+        return;
+      }
       callIdRef.current = call?.id;
     } catch (err) {
+      if (cancelled()) return;
       console.error(err);
       setState("error");
       dropIfEmpty();
@@ -245,8 +262,13 @@ export function useVoiceCall({
   }
 
   async function stop() {
-    await vapiRef.current?.stop().catch(() => {});
+    // While connecting, the call may not exist yet: cancel the attempt so it never connects.
+    if (stateRef.current === "connecting") {
+      currentCallRef.current = null;
+      dropEmptyRef.current();
+    }
     setState("ended");
+    await vapiRef.current?.stop().catch(() => {});
   }
 
   /** "Confirm and send" on the card: save the checked details, then tell the assistant if still on the call. */
