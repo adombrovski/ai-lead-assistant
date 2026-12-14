@@ -42,6 +42,8 @@ export async function POST(req: Request) {
   const messages = body?.messages as UIMessage[] | undefined;
   const sessionId = body?.sessionId;
   const consent = body?.consent === true;
+  // Checked against the clinic's list inside buildSystemPrompt.
+  const bookedService = typeof body?.bookedService === "string" ? body.bookedService : undefined;
 
   if (!isUuid(sessionId)) return jsonError(400, "A valid sessionId is required.");
   const problem = checkMessages(messages);
@@ -60,7 +62,7 @@ export async function POST(req: Request) {
 
   const result = streamText({
     model: chatModel(),
-    instructions: buildSystemPrompt({ channel: "chat", knowledge }),
+    instructions: buildSystemPrompt({ channel: "chat", knowledge, bookedService }),
     messages: await convertToModelMessages(history),
     stopWhen: isStepCount(4),
     tools: {

@@ -1,6 +1,12 @@
 import type { KnowledgeHit } from "@/lib/rag/search";
+import { SERVICES } from "@/lib/clinic";
 
-type PromptOptions = { channel: "chat" | "voice"; knowledge?: KnowledgeHit[] };
+type PromptOptions = {
+  channel: "chat" | "voice";
+  knowledge?: KnowledgeHit[];
+  /** Service of a request the visitor already sent through the booking form (only the clinic's own names count). */
+  bookedService?: string;
+};
 
 const NO_ANSWER = "I don't have that information";
 
@@ -49,7 +55,15 @@ export function knowledgeToolResult(hits: KnowledgeHit[]): string {
   return knowledgeBlock(hits);
 }
 
-export function buildSystemPrompt({ channel, knowledge = [] }: PromptOptions): string {
+/** Only a name from the clinic's price list reaches the prompt; anything else the client sends is dropped. */
+function bookingNote(service?: string): string[] {
+  if (!service || !SERVICES.some((s) => s.name === service)) return [];
+  return [
+    `The visitor already sent an appointment request for "${service}" through the booking form; the front desk will confirm it within one working day. Do not ask for their details again or call save_lead for it. Help with anything else they ask.`,
+  ];
+}
+
+export function buildSystemPrompt({ channel, knowledge = [], bookedService }: PromptOptions): string {
   if (channel === "voice") return [CORE_RULES, VOICE_RULES].join("\n\n");
-  return [CORE_RULES, CHAT_RULES, knowledgeBlock(knowledge)].join("\n\n");
+  return [CORE_RULES, CHAT_RULES, ...bookingNote(bookedService), knowledgeBlock(knowledge)].join("\n\n");
 }
