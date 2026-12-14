@@ -6,6 +6,7 @@ import { getSessionId } from "@/lib/session";
 import { apiUrl } from "@/lib/embed/apiBase";
 import { cardEventFromMessage, mergeCardDetails } from "@/lib/vapi/details";
 import { appendCaption, type Caption } from "@/lib/voice/timeline";
+import { startRingback } from "@/lib/voice/ringback";
 import type { CardState } from "@/components/voice/ConfirmCard";
 
 export type CallState =
@@ -92,6 +93,16 @@ export function useVoiceCall({
 
   useEffect(() => () => void vapiRef.current?.stop(), []);
 
+  // A soft ring while the call connects; it stops as soon as the call is no longer connecting
+  // (answered, failed, blocked microphone or cancelled).
+  const stopRingRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (state === "connecting") return;
+    stopRingRef.current?.();
+    stopRingRef.current = null;
+  }, [state]);
+  useEffect(() => () => stopRingRef.current?.(), []);
+
   const active =
     state === "connecting" || state === "listening" || state === "speaking";
 
@@ -109,6 +120,9 @@ export function useVoiceCall({
     currentCallRef.current = id;
     setCalls((list) => [...list, { id, at, captions: [] }]);
     setState("connecting");
+    // Started here, still inside the tap: phones only allow sound that a tap started.
+    stopRingRef.current?.();
+    stopRingRef.current = startRingback();
 
     const addCaption = (caption: Caption) =>
       setCalls((list) =>
