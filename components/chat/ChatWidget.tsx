@@ -16,7 +16,7 @@ import { ConfirmCard } from "@/components/voice/ConfirmCard";
 import { CallPill } from "@/components/voice/CallPill";
 import { MessageText } from "@/components/chat/MessageText";
 import { useKeyboardOpen } from "@/components/chat/useKeyboardOpen";
-import { panelAboveKeyboard } from "@/lib/chat/keyboard";
+import { panelAboveKeyboard, shouldFocusInput } from "@/lib/chat/keyboard";
 import { lockPageScroll, PHONE_QUERY, scrollsInside } from "@/lib/chat/pageLock";
 import {
   CALL_STATE_LABEL,
@@ -164,7 +164,8 @@ export function ChatWidget() {
   }, []);
 
   useEffect(() => {
-    if (open && !voice.active) inputRef.current?.focus();
+    const phone = window.matchMedia(PHONE_QUERY).matches;
+    if (shouldFocusInput({ open, onCall: voice.active, phone })) inputRef.current?.focus();
   }, [open, voice.active]);
 
   // Follow the conversation; while the confirmation card is open, keep it in view.

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { fullHeight, isKeyboardOpen, isTextEntry, panelAboveKeyboard } from "@/lib/chat/keyboard";
+import { fullHeight, isKeyboardOpen, isTextEntry, panelAboveKeyboard, shouldFocusInput } from "@/lib/chat/keyboard";
 
 describe("isKeyboardOpen", () => {
   test("typing on a phone: the visible height shrinks, so the keyboard is open", () => {
@@ -58,5 +58,20 @@ describe("fullHeight: the screen height without a keyboard is never forgotten", 
 
   test("turning the phone starts over", () => {
     expect(fullHeight({ known: 800, knownWidth: 390, height: 360, width: 844 })).toBe(360);
+  });
+});
+
+describe("shouldFocusInput: the chat puts the cursor in its field by itself only on computers", () => {
+  test("computer: opening the chat is ready to type", () => {
+    expect(shouldFocusInput({ open: true, onCall: false, phone: false })).toBe(true);
+  });
+
+  test("phone: the chat just opens; the keyboard waits for a tap on the field", () => {
+    expect(shouldFocusInput({ open: true, onCall: false, phone: true })).toBe(false);
+  });
+
+  test("closed or on a call: never", () => {
+    expect(shouldFocusInput({ open: false, onCall: false, phone: false })).toBe(false);
+    expect(shouldFocusInput({ open: true, onCall: true, phone: false })).toBe(false);
   });
 });

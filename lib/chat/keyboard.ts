@@ -46,3 +46,11 @@ export function panelAboveKeyboard({ visibleHeight, visibleTop }: { visibleHeigh
 export function fullHeight({ known, knownWidth, height, width }: { known: number; knownWidth: number; height: number; width: number }) {
   return width !== knownWidth ? height : Math.max(known, height);
 }
+
+/**
+ * Whether the open chat puts the cursor in its field by itself. Not on a phone: that would raise the
+ * keyboard (and hide Close chat) before the visitor asked to type.
+ */
+export function shouldFocusInput({ open, onCall, phone }: { open: boolean; onCall: boolean; phone: boolean }) {
+  return open && !onCall && !phone;
+}
