@@ -94,6 +94,13 @@ describe("saveLead", () => {
     expect(upserted[0]).toMatchObject({ source: "voice", vapi_call_id: "call-9" });
   });
 
+  test("a request from the booking form keeps the chat transcript already stored", async () => {
+    const { deps, upserted } = makeDeps();
+    await saveLead(input, { ...ctx, transcript: [], keepTranscript: true }, deps);
+    expect("transcript" in upserted[0]).toBe(false);
+    expect(upserted[0].source).toBe("chat");
+  });
+
   test("a voice lead does not overwrite a transcript already attached to the call", async () => {
     const { deps, upserted } = makeDeps();
     await saveLead(input, { ...ctx, source: "voice", transcript: [], vapiCallId: "call-9" }, deps);

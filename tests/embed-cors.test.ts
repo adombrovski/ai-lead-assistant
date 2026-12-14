@@ -8,11 +8,12 @@ const header = (source: string, key: string) =>
     ?.value;
 
 describe("CORS for the embedded widget", () => {
-  test("opens exactly the widget's files and the four endpoints it calls", () => {
+  test("opens exactly the widget's files and the five endpoints it calls", () => {
     expect(sources.sort()).toEqual(
       [
         "/api/chat",
         "/api/delete",
+        "/api/request",
         "/api/voice/confirm",
         "/api/voice/start",
         "/widget/:path*",

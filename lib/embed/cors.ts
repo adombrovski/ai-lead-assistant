@@ -1,12 +1,13 @@
 /**
  * CORS for the embeddable widget, applied in next.config.ts. Any site may load
- * the widget and call the four endpoints it uses; abuse is bounded by the
+ * the widget and call the five endpoints it uses; abuse is bounded by the
  * existing per-IP rate limits and daily caps, and no cookies are involved.
  * The Vapi webhook and the dashboard API stay same-origin.
  */
 const WIDGET_API = [
   "/api/chat",
   "/api/delete",
+  "/api/request",
   "/api/voice/start",
   "/api/voice/confirm",
 ];

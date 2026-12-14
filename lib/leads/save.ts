@@ -11,6 +11,8 @@ export type SaveLeadContext = {
   sessionId: string;
   transcript: TranscriptMessage[];
   vapiCallId?: string;
+  /** Leave the stored transcript as it is (a request from the booking form has none of its own). */
+  keepTranscript?: boolean;
 };
 
 export type SaveLeadDeps = {
@@ -59,7 +61,7 @@ export async function saveLead(
   };
   if (ctx.vapiCallId) row.vapi_call_id = ctx.vapiCallId;
   // Voice transcripts arrive later with the end-of-call report; don't wipe one that is already there.
-  if (ctx.source === "chat" || ctx.transcript.length > 0) row.transcript = ctx.transcript;
+  if (!ctx.keepTranscript && (ctx.source === "chat" || ctx.transcript.length > 0)) row.transcript = ctx.transcript;
 
   const saved = await deps.upsert(row);
 
